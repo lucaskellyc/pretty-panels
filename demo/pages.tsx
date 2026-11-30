@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Code } from './Code';
 import { CopyChip } from './CopyChip';
 import {
+  DockPanel,
   Icon,
   ICON_NAMES,
   IconButton,
@@ -22,6 +23,7 @@ import {
   Select,
   Slider,
   SplashScreen,
+  type SplashAction,
   Stepper,
   Table,
   type TableSort,
@@ -36,6 +38,7 @@ import {
   Vector,
 } from '../src';
 import type { PropRow } from './catalog';
+import { ICONS as SPLASH_ICONS } from './pillotalk-studio/Splash';
 
 // ---- Shared render helpers ------------------------------------------------
 
@@ -184,37 +187,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// ---- Icons (for the IconButton example) -----------------------------------
+// ---- Icons (for the examples the kit's own set has no glyph for) ----------
 
-const PLAY = (
-  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M7 4.5l13 7.5-13 7.5z" fill="currentColor" />
-  </svg>
-);
-const PAUSE = (
-  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" />
-    <rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" />
-  </svg>
-);
-const DOT = (
-  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="6" fill="currentColor" />
-  </svg>
-);
-const STOP = (
-  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" />
-  </svg>
-);
 const MOVE = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
     <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />
-  </svg>
-);
-const ROTATE = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6" />
   </svg>
 );
 const SCALE = (
@@ -497,7 +474,7 @@ export function IconExample() {
           onChange={setPlaying}
           label={playing ? 'Pause' : 'Play'}
         >
-          <Icon name={playing ? 'pause' : 'play'} />
+          <Icon name={playing ? 'pause' : 'play'} size={15} />
         </IconButton>
         <Platter
           mode="single"
@@ -533,33 +510,34 @@ export function IconExample() {
 
 export function IconButtonExample() {
   const [playing, setPlaying] = useState(false);
-  const [rec, setRec] = useState(false);
+  const [loop, setLoop] = useState(true);
   return (
-    <div style={{ display: 'flex', gap: 12 }}>
+    <div className="plate-capsule doc-button-capsule">
       {/* Toggles: `active` is the state and the press comes back through
-          `onChange`, so neither one has to flip the flag by hand. */}
+          `onChange`, so neither one has to flip the flag by hand. The glyphs
+          are Pillotalk Studio's transport, at its 15px. */}
       <IconButton
         mode="toggle"
         active={playing}
         onChange={setPlaying}
         label={playing ? 'Pause' : 'Play'}
       >
-        {playing ? PAUSE : PLAY}
+        <Icon name={playing ? 'pause' : 'play'} size={15} />
       </IconButton>
-      <IconButton mode="toggle" active={rec} onChange={setRec} label="Record">
-        {DOT}
+      <IconButton mode="toggle" active={loop} onChange={setLoop} label="Loop">
+        <Icon name="loop" size={15} />
       </IconButton>
       {/* A plain action — the quiet default tier. */}
-      <IconButton onClick={() => {}} label="Stop">
-        {STOP}
+      <IconButton onClick={() => {}} label="Go to end">
+        <Icon name="skip-end" size={15} />
       </IconButton>
       {/* An accented action: the same paint the whole set used to wear at rest,
           now reserved for the one button in a cluster worth pressing. */}
-      <IconButton active onClick={() => {}} label="Apply">
-        {CHECK}
+      <IconButton active onClick={() => {}} label="Export">
+        <Icon name="export" size={15} />
       </IconButton>
-      <IconButton disabled label="Unavailable">
-        {DOT}
+      <IconButton disabled label="Delete">
+        <Icon name="trash" size={15} />
       </IconButton>
     </div>
   );
@@ -568,7 +546,7 @@ export function IconButtonExample() {
 export function TextButtonExample() {
   const [snap, setSnap] = useState(true);
   return (
-    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+    <div className="plate-capsule doc-button-capsule">
       <TextButton onClick={() => {}}>Cancel</TextButton>
       <TextButton icon={PLUS} onClick={() => {}}>
         Add layer
@@ -588,10 +566,10 @@ export function TextButtonExample() {
 }
 
 export function PlatterExample() {
-  const [transport, setTransport] = useState('stop');
+  const [transport, setTransport] = useState('pause');
   const [tool, setTool] = useState('move');
-  const [snap, setSnap] = useState(true);
-  const [grid, setGrid] = useState(false);
+  const [guides, setGuides] = useState(true);
+  const [locked, setLocked] = useState(false);
   return (
     <div className="doc-stack" style={{ alignItems: 'center' }}>
       {/* One choice out of several — exactly one segment is ever lit, and the
@@ -602,20 +580,20 @@ export function PlatterExample() {
         value={transport}
         onChange={setTransport}
         items={[
-          { value: 'play', icon: PLAY, label: 'Play' },
-          { value: 'pause', icon: PAUSE, label: 'Pause' },
-          { value: 'stop', icon: STOP, label: 'Stop' },
-          { value: 'record', icon: DOT, label: 'Record', disabled: true },
+          { value: 'play', icon: <Icon name="play" />, label: 'Play' },
+          { value: 'pause', icon: <Icon name="pause" />, label: 'Pause' },
+          { value: 'end', icon: <Icon name="skip-end" />, label: 'Skip to end' },
+          { value: 'loop', icon: <Icon name="loop" />, label: 'Loop', disabled: true },
         ]}
       />
       {/* Independent toggles: both can be on at once, and each carries its own
           handler. Same tray, different job. */}
       <Platter
-        label="Snapping"
+        label="View"
         items={[
-          { icon: CHECK, text: 'Snap', active: snap, onClick: () => setSnap((s) => !s) },
-          { icon: PLUS, text: 'Grid', active: grid, onClick: () => setGrid((g) => !g) },
-          { icon: DOT, text: 'Magnet', disabled: true },
+          { icon: <Icon name="eye" />, text: 'Guides', active: guides, onClick: () => setGuides((v) => !v) },
+          { icon: <Icon name="lock" />, text: 'Lock', active: locked, onClick: () => setLocked((v) => !v) },
+          { icon: <Icon name="sparkle" />, text: 'Effects', disabled: true },
         ]}
       />
       <Platter
@@ -625,9 +603,9 @@ export function PlatterExample() {
         value={tool}
         onChange={setTool}
         items={[
-          { value: 'move', icon: MOVE, text: 'Move' },
-          { value: 'rotate', icon: ROTATE, text: 'Rotate' },
-          { value: 'scale', icon: SCALE, text: 'Scale' },
+          { value: 'move', icon: <Icon name="move" />, text: 'Move' },
+          { value: 'rotate', icon: <Icon name="rotate" />, text: 'Rotate' },
+          { value: 'scale', icon: <Icon name="scale" />, text: 'Scale' },
         ]}
       />
     </div>
@@ -636,8 +614,8 @@ export function PlatterExample() {
 
 export function ToolbarExample() {
   const [tool, setTool] = useState('move');
-  const [snap, setSnap] = useState(true);
-  const [grid, setGrid] = useState(false);
+  const [guides, setGuides] = useState(true);
+  const [locked, setLocked] = useState(false);
   const [shading, setShading] = useState('solid');
   // The bar folds against the box it is given, so narrowing this one is a panel
   // edge being dragged in. Drag it and the items leave the bar from the right,
@@ -645,7 +623,7 @@ export function ToolbarExample() {
   const [width, setWidth] = useState(100);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', width: '100%' }}>
-      <div style={{ width: `${width}%` }}>
+      <div className="plate-capsule" style={{ width: `${width}%` }}>
         <Toolbar
           label="Viewport"
           overflow
@@ -665,20 +643,23 @@ export function ToolbarExample() {
             value={tool}
             onChange={setTool}
             items={[
-              { value: 'move', icon: MOVE, label: 'Move' },
-              { value: 'rotate', icon: ROTATE, label: 'Rotate' },
-              { value: 'scale', icon: SCALE, label: 'Scale' },
+              { value: 'move', icon: <Icon name="move" />, label: 'Move' },
+              { value: 'rotate', icon: <Icon name="rotate" />, label: 'Rotate' },
+              { value: 'scale', icon: <Icon name="scale" />, label: 'Scale' },
             ]}
           />
-          <Platter
-            label="Snapping"
-            items={[
-              { icon: CHECK, text: 'Snap', active: snap, onClick: () => setSnap((v) => !v) },
-              { icon: PLUS, text: 'Grid', active: grid, onClick: () => setGrid((v) => !v) },
-            ]}
-          />
-          {/* A third item, so the fold has somewhere to go one step at a time
-              rather than all at once. */}
+          {/* Independent toggles stand alone rather than share a tray: a tray
+              says "pick one of these", and neither of these rules the other.
+              Each is also an item of its own, so the fold takes them one at a
+              time. */}
+          <TextButton mode="toggle" icon={<Icon name="eye" />} active={guides} onChange={setGuides}>
+            Guides
+          </TextButton>
+          <TextButton mode="toggle" icon={<Icon name="lock" />} active={locked} onChange={setLocked}>
+            Lock
+          </TextButton>
+          {/* One more tray after them, so the fold has somewhere to go one step
+              at a time rather than all at once. */}
           <Platter
             mode="single"
             label="Shading"
@@ -940,20 +921,22 @@ export function MenuExample() {
 
   return (
     <div className="doc-stack" style={{ width: '100%' }}>
-      <Toolbar end={<Readout label="Chose" value={last} />}>
-        {/* The trigger's half of the contract: what it opens, and whether that
-            is up. The menu can't say either — it never sees this button. */}
-        <TextButton
-          ref={trigger}
-          icon={CHECK}
-          active={view}
-          aria-haspopup="menu"
-          aria-expanded={view}
-          onClick={() => setView((o) => !o)}
-        >
-          View
-        </TextButton>
-      </Toolbar>
+      <div className="plate-capsule">
+        <Toolbar end={<Readout label="Chose" value={last} />}>
+          {/* The trigger's half of the contract: what it opens, and whether that
+              is up. The menu can't say either — it never sees this button. */}
+          <TextButton
+            ref={trigger}
+            icon={CHECK}
+            active={view}
+            aria-haspopup="menu"
+            aria-expanded={view}
+            onClick={() => setView((o) => !o)}
+          >
+            View
+          </TextButton>
+        </Toolbar>
+      </div>
 
       {/* A scrap of stage to press on. Right-click is the whole point of the
           point anchor: the menu opens with its corner at the cursor, and near
@@ -1119,69 +1102,130 @@ export function VectorExample() {
 }
 
 /** The steps the example's fake boot walks through, with how far along each
- *  one leaves the progress line. */
+ *  one leaves the progress bar. */
 const BOOT_STEPS: [string, number][] = [
-  ['Reading preferences\u2026', 0.12],
-  ['Loading fonts\u2026', 0.3],
-  ['Initializing plug-ins\u2026', 0.55],
-  ['Compiling shaders\u2026', 0.8],
+  ['Reading preferences\u2026', 0.2],
+  ['Loading fonts\u2026', 0.45],
+  ['Initializing plug-ins\u2026', 0.75],
   ['Restoring workspace\u2026', 1],
 ];
 
+/** The example plays the Pillotalk Studio landing page — centered mark and
+ *  title, a candy-stripe bar while it boots, then capsule choices — inside a
+ *  framed stage of its own, so it never covers the docs page. */
 export function SplashScreenExample() {
-  const [open, setOpen] = useState(false);
-  const [showProgress, setShowProgress] = useState(false);
-  const [barStyle, setBarStyle] = useState(false);
-  const [step, setStep] = useState(-1);
+  const [open, setOpen] = useState(true);
+  const [landing, setLanding] = useState(true);
+  const [step, setStep] = useState(0);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const ready = step >= BOOT_STEPS.length;
 
-  // A stand-in for an app's real startup: walk the steps on a timer, then let
-  // the splash go.
+  // A stand-in for an app's real startup: walk the steps on a timer, then
+  // either wait on the choices or let the splash go.
   useEffect(() => {
     if (!open) return;
-    if (step >= BOOT_STEPS.length - 1) {
-      const t = setTimeout(() => setOpen(false), 600);
+    if (ready) {
+      if (landing) return;
+      const t = setTimeout(() => {
+        setChosen(null);
+        setOpen(false);
+      }, 600);
       return () => clearTimeout(t);
     }
-    const t = setTimeout(() => setStep((s) => s + 1), step < 0 ? 600 : 750);
+    const t = setTimeout(() => setStep((s) => s + 1), 650);
     return () => clearTimeout(t);
-  }, [open, step]);
+  }, [open, step, ready, landing]);
 
   const launch = () => {
-    setStep(-1);
+    setStep(0);
+    setChosen(null);
     setOpen(true);
   };
-  const current = step >= 0 ? BOOT_STEPS[step] : null;
+  const choose = (label: string) => () => {
+    setChosen(label);
+    setOpen(false);
+  };
+  const [status, progress] = BOOT_STEPS[Math.min(step, BOOT_STEPS.length - 1)];
+
+  const actions: SplashAction[] = [
+    { icon: SPLASH_ICONS.resume, label: 'Continue', description: 'Pick up the last session where you left it.', onClick: choose('Continue') },
+    { icon: SPLASH_ICONS.template, label: 'Start with template', description: 'A sample project with everything wired up.', onClick: choose('Start with template') },
+    { icon: SPLASH_ICONS.scratch, label: 'Start from scratch', description: 'An empty workspace with the defaults.', onClick: choose('Start from scratch') },
+    { icon: SPLASH_ICONS.open, label: 'Open project', description: 'A project saved from a prior session.', onClick: choose('Open project') },
+  ];
 
   return (
     <Panel title="Startup">
-      <Toggle checked={showProgress} onChange={setShowProgress} label="Progress line" hint="Off is status text alone" />
-      <Toggle checked={barStyle} onChange={setBarStyle} label="Candy-stripe bar" hint="A ProgressBar under the status" disabled={!showProgress} />
+      <Toggle checked={landing} onChange={setLanding} label="Landing page" hint="Off fades out once loaded" />
       <Row label="Splash">
-        <TextButton onClick={launch}>Launch</TextButton>
+        <TextButton onClick={launch} disabled={open}>
+          Launch
+        </TextButton>
       </Row>
-      <SplashScreen
-        open={open}
-        logo={SPLASH_MARK}
-        title="Workbench"
-        version="Version 2.4.0"
-        status={current ? current[0] : 'Starting\u2026'}
-        progress={showProgress ? (current ? current[1] : 0) : undefined}
-        progressStyle={barStyle ? 'bar' : 'line'}
-      >
-        &copy; 2026 Workbench contributors.
-        <br />
-        Artwork by the theme.
-      </SplashScreen>
+      <div className="doc-splash-stage">
+        <p className="doc-splash-behind">{chosen ? `\u201c${chosen}\u201d chosen.` : 'The app, loaded.'}</p>
+        <SplashScreen
+          open={open}
+          contained
+          fullscreen
+          centered
+          logo={SPLASH_MARK}
+          title="Workbench"
+          status={status}
+          progress={progress}
+          progressStyle="bar"
+          actions={landing && ready ? actions : undefined}
+          actionStyle="capsule"
+        />
+      </div>
     </Panel>
   );
 }
 
+/** The example plays Pillotalk Studio's docked inspector — a headerless plate
+ *  that scales out of a circle pinned to the stage's corner, the circle turning
+ *  to a close button while it's open — inside a framed stage of its own. */
+export function DockPanelExample() {
+  const [collapsed, setCollapsed] = useState(false);
+  const [weight, setWeight] = useState(48);
+  const [tracking, setTracking] = useState(0);
+  const [lsb, setLsb] = useState(40);
+  const [rsb, setRsb] = useState(40);
+  return (
+    <div className="doc-dock-stage">
+      <p className="doc-splash-behind">The stage.</p>
+      <div className="doc-dock-column">
+        <DockPanel
+          title="Inspector"
+          icon={<Icon name="dial" size={24} />}
+          width={280}
+          collapsed={collapsed}
+          onCollapsedChange={setCollapsed}
+        >
+          <Section title="Font">
+            <Slider label="Weight" value={weight} min={8} max={120} step={1} onChange={setWeight} />
+            <Stepper label="Tracking" value={tracking} min={-200} max={400} step={10} onChange={setTracking} />
+          </Section>
+          <Section title="Glyph">
+            <Stepper label="Left" value={lsb} min={-200} max={400} step={10} onChange={setLsb} />
+            <Stepper label="Right" value={rsb} min={-200} max={400} step={10} onChange={setRsb} />
+          </Section>
+        </DockPanel>
+      </div>
+    </div>
+  );
+}
+
+/** Pillotalk's mark treatment: a rounded tile with a soft drop and an edge
+ *  highlight (demo.css). */
 const SPLASH_MARK = (
-  <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-    <rect x="4" y="4" width="48" height="48" rx="16" fill="var(--ctl-on-track)" />
-    <rect x="16" y="18" width="24" height="6" rx="3" fill="var(--ctl-accent)" />
-    <rect x="16" y="32" width="14" height="6" rx="3" fill="var(--ctl-accent)" opacity="0.7" />
-  </svg>
+  <span className="doc-splash-mark">
+    <svg viewBox="0 0 88 88" aria-hidden="true">
+      <rect width="88" height="88" fill="var(--ctl-on-track)" />
+      <rect x="22" y="26" width="44" height="11" rx="5.5" fill="var(--ctl-accent)" />
+      <rect x="22" y="51" width="26" height="11" rx="5.5" fill="var(--ctl-accent)" opacity="0.7" />
+    </svg>
+  </span>
 );
 
 export function SectionExample() {

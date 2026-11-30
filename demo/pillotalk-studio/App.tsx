@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Platter } from '../../src';
+import { DockPanel, Platter } from '../../src';
 import { exportOtf } from './font/export';
 import { CHARSET, createProject, isDrawn, shiftGlyph, toLineCap, type FontProject, type GlyphData, type LineCap } from './font/model';
 import { inkBounds } from './font/outline';
 import { importSvgs, type ImportFile } from './font/svgImport';
 import { layoutSheet } from './font/sheet';
 import { CanvasControls, CanvasStage, useCanvasSettings, type CanvasSettings } from './Canvas';
-import { DOCK_W, Dock, DockIcon, DockPanel } from './Dock';
+import { DOCK_W, Dock, DockIcon } from './Dock';
 import type { EditMessage, PreviewSettings } from './types';
 import { DOCUMENT_EXTENSION, parseDocument, saveDocument } from './document';
 import { exportGif } from './gif';
@@ -449,7 +449,7 @@ export function App() {
   };
 
   return (
-    <div className="pt-app" style={phone ? ({ '--pt-zoom': PHONE_ZOOM } as CSSProperties) : undefined}>
+    <div className="pt-app plate-theme" style={phone ? ({ '--pt-zoom': PHONE_ZOOM } as CSSProperties) : undefined}>
       <div ref={stageAreaRef} className="pt-stage-area">
         {/* Both stay mounted, the other one hidden: each keeps its own pan
             and zoom across a switch, and is measured when it reappears. */}
@@ -476,7 +476,7 @@ export function App() {
 
         <div className={`pt-dock is-left${columnClass}`} style={{ width: phone ? phoneW : SIDEBAR_W }}>
           <DockPanel
-            className="pt-dock-slot is-scrolling"
+            align="start"
             reserve={0}
             sheet={phone}
             title={onCanvas ? 'Canvas' : 'Glyphs'}
@@ -507,7 +507,7 @@ export function App() {
             circles sit in: centred between the two columns, or compact (when
             they open one at a time) on the stage. */}
         <div
-          className="pt-views"
+          className="pt-views plate-capsule"
           style={compact ? undefined : ({ '--views-offset': `${(SIDEBAR_W - DOCK_W) / 2}px` } as CSSProperties)}
         >
           <Platter

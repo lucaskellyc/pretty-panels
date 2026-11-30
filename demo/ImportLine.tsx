@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconButton } from '../src';
-import { Tokens } from './Code';
+import { Tokens, type CodeLang } from './Code';
 
 /** How long the ring stays solid after a copy, as on a copy chip. */
 const SETTLE_MS = 1000;
@@ -16,14 +16,15 @@ const COPY_ICON = (
 );
 
 /**
- * A one-line snippet in a recessed capsule, coloured like a code block, with a
- * copy button at its left end. The text stays selectable; the button is the
+ * A one-line snippet (an import, or the install command) in a recessed
+ * capsule, coloured like a code block, with a copy button at its left end.
+ * The text stays selectable; the button is the
  * way to copy it. Hovering the button runs a copy chip's marching ants round
  * the whole capsule, and a copy settles that ring solid for a moment. The
  * confirmation is announced through a polite live region, since the ring itself
  * is visual.
  */
-export function ImportLine({ code, label }: { code: string; label: string }) {
+export function ImportLine({ code, label, lang = 'tsx' }: { code: string; label: string; lang?: CodeLang }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -68,7 +69,7 @@ export function ImportLine({ code, label }: { code: string; label: string }) {
         </IconButton>
       </span>
       <code className="import-line-code">
-        <Tokens lang="tsx" src={code} />
+        <Tokens lang={lang} src={code} />
       </code>
       <svg className="copy-chip-ants" aria-hidden="true">
         <rect

@@ -8,6 +8,7 @@ import { App } from './App';
 import '../src/styles/fonts.css';
 import '../src/styles/index.css';
 import './demo.css';
+import './plates.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

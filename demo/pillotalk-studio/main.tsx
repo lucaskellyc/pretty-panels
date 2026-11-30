@@ -7,6 +7,7 @@ import { App } from './App';
 // after the kit's.
 import '../../src/styles/fonts.css';
 import '../../src/styles/index.css';
+import '../plates.css';
 import './studio.css';
 import './timeline/timeline.css';
 
