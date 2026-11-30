@@ -46,6 +46,10 @@ export interface SplashScreenProps {
   /** Fills the window edge to edge instead of floating as a card — the usual
    *  choice for a landing page, where nothing behind it is worth seeing. */
   fullscreen?: boolean;
+  /** Fills the nearest positioned ancestor instead of the window, so the splash
+   *  can sit inside a frame (a preview, a pane) without covering the page.
+   *  Give that ancestor `position: relative` and a size. */
+  contained?: boolean;
   /** Gathers everything into one centered column — mark over title, then the
    *  actions or load line — instead of pinning the title to the top corner
    *  and the status to the foot. */
@@ -85,6 +89,7 @@ export const SplashScreen = forwardRef<HTMLDivElement, SplashScreenProps>(functi
   actions,
   actionStyle = 'card',
   fullscreen = false,
+  contained = false,
   centered = false,
   art,
   children,
@@ -137,7 +142,7 @@ export const SplashScreen = forwardRef<HTMLDivElement, SplashScreenProps>(functi
 
   return (
     <div ref={ref}
-      className={cx('pp-splash', fullscreen && 'is-fullscreen', !open && 'is-leaving')}
+      className={cx('pp-splash', fullscreen && 'is-fullscreen', contained && 'is-contained', !open && 'is-leaving')}
       onAnimationEnd={(e) => {
         // Only the layer's own exit counts — the banner's bubbles up too.
         if (e.target !== e.currentTarget || open) return;

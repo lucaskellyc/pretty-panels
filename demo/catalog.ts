@@ -12,6 +12,7 @@
 
 import type { FC } from 'react';
 import {
+  DockPanelExample,
   GaugeExample,
   GaugeRowExample,
   IconButtonExample,
@@ -90,6 +91,28 @@ export interface DocPage {
 // ---- Page registry --------------------------------------------------------
 
 export const pages: DocPage[] = [
+  {
+    slug: 'dock-panel',
+    name: 'Dock Panel',
+    family: 'Surfaces',
+    summary: 'A Panel docked in a corner, opened from a circle holding its icon. The circle stays pinned whether or not the plate is open: open, the plate scales out of it, headerless, and the circle turns to a close button. It places nothing itself; put it in an absolutely positioned column over the work, and only the circle and the open plate catch the pointer.',
+    Example: DockPanelExample,
+    props: [
+      { name: 'children', type: 'ReactNode', required: true, description: 'The plate’s body content.' },
+      { name: 'title', type: 'string', required: true, description: 'What the plate is called. The circle is labelled “Show …” / “Hide …” by it.' },
+      { name: 'icon', type: 'ReactNode', required: true, description: 'What the circle shows while the plate is closed — an inline SVG or an <Icon size={24}>.' },
+      { name: 'width', type: 'number | string', default: '320', description: 'The plate’s open width, which its content is laid out at.' },
+      { name: 'collapsed', type: 'boolean', description: 'Closed state (controlled). Pair with onCollapsedChange; omit to use defaultCollapsed.' },
+      { name: 'defaultCollapsed', type: 'boolean', default: 'false', description: 'Start closed (uncontrolled).' },
+      { name: 'onCollapsedChange', type: '(collapsed: boolean) => void', description: 'Called with the next state when the circle is pressed.' },
+      { name: 'align', type: "'start' | 'end'", default: "'end'", description: 'Which side the circle and plate hang from: end for a dock in the right-hand corner, start for the left.' },
+      { name: 'reserve', type: 'number', description: 'Given, the open body is held to its parent’s height less this and scrolls inside, fading out where it’s cut off. The parent wants a definite height.' },
+      { name: 'sheet', type: 'boolean', default: 'false', description: 'Open, sit at the foot of the parent as a bottom sheet no taller than half of it — a phone’s layout. Needs reserve.' },
+      { name: 'className', type: 'string', description: 'Extra class names on the dock (the circle and plate’s wrapper).' },
+      { name: 'style', type: 'CSSProperties', description: 'Inline styles merged onto the dock. Set --pp-dock-rim to light the circle’s top edge.' },
+      { name: 'ref', type: 'Ref<HTMLDivElement>', description: 'Forwarded to the dock, the `.pp-dock` wrapper.' },
+    ],
+  },
   {
     slug: 'gauge',
     name: 'Gauge',
@@ -198,6 +221,7 @@ export const pages: DocPage[] = [
     name: 'Panel',
     family: 'Surfaces',
     summary: 'A static control-panel plate: the grey surface with an optional header bar and a padded body. Use it to group controls anywhere. Optionally folds its body away while keeping the plate width.',
+    Example: DockPanelExample,
     props: [
       { name: 'children', type: 'ReactNode', required: true, description: 'The panel body content.' },
       { name: 'title', type: 'ReactNode', description: 'Optional header bar. A string renders bold; pass a node for custom markup.' },
@@ -358,6 +382,7 @@ export const pages: DocPage[] = [
       { name: 'progressStyle', type: "'line' | 'bar'", default: "'line'", description: 'How progress is drawn: line is the hairline along the bottom edge, bar a ProgressBar under the status that candy-stripes once full.' },
       { name: 'actions', type: 'SplashAction[]', description: 'Turns the splash into a landing page: once set, the status and progress give way to a row of cards (label, description, icon, onClick, disabled) that fade in, and the banner stays up until open goes false. Leave unset while loading.' },
       { name: 'fullscreen', type: 'boolean', default: 'false', description: 'Fills the window edge to edge instead of floating as a card \u2014 no gutter, corners or shadow; the cards keep a readable width in the middle.' },
+      { name: 'contained', type: 'boolean', default: 'false', description: 'Fills the nearest positioned ancestor instead of the window, so the splash plays inside a frame without covering the page.' },
       { name: 'art', type: 'ReactNode', description: 'Artwork filling the banner behind the text \u2014 an <img>, <video> or SVG, cropped to cover. Defaults to a wash of the theme\u2019s accent.' },
       { name: 'children', type: 'ReactNode', description: 'Small print in the bottom-right corner \u2014 credits, a copyright line.' },
       { name: 'onExited', type: '() => void', description: 'Called once the fade-out has finished and the splash has unmounted.' },

@@ -4,6 +4,9 @@ import './styles/index.css';
 
 // Exports are alphabetical by component name.
 
+export { DockPanel } from './components/DockPanel';
+export type { DockPanelProps } from './components/DockPanel';
+
 export { Gauge } from './components/Gauge';
 export type { GaugeProps } from './components/Gauge';
 

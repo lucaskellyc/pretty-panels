@@ -1,0 +1,176 @@
+/* ============================================================
+   The plates' theme — Pillotalk Studio's colours, edge highlight and shadows,
+   shared by the studio (its .pt-app root) and the docs examples (each
+   .doc-example), so the two wear one look. Opt in with `plate-theme` on the
+   element the plates sit in.
+   ============================================================ */
+
+/* The timeline's canvas and timecode, the inspector's key gutter, and every
+   slider are painted with the kit's pinned capsule track. On a dark plate
+   that mid-grey glares out, so here it drops to a readout's depth instead —
+   the same move the kit made for its value fields — while a light plate keeps
+   the pinned track, whose bright ticks and labels need it. Capped at the
+   pinned values, so a lighter custom dark plate is never worse off. */
+.plate-theme {
+  --ctl-track: hsl(var(--mono-h) var(--mono-s) calc((var(--mono-lit) * 54 + (1 - var(--mono-lit)) * min(var(--mono-l) + 5, 54)) * 1%));
+  --ctl-track-hover: hsl(var(--mono-h) var(--mono-s) calc((var(--mono-lit) * 46 + (1 - var(--mono-lit)) * min(var(--mono-l) + 10, 54)) * 1%));
+}
+/* Dark: the plates a lifted near-black, the sections in them a step up, and
+   the buttons and capsules (button, track and row grounds) a dark grey above
+   both, so they read as raised rather than as holes — fields, sliders and
+   steppers (the field grounds) included. The sections come down from the
+   kit's lift to make room under the controls. */
+@media (prefers-color-scheme: dark) {
+  .plate-theme {
+    --ctl-panel: hsl(var(--mono-h) var(--mono-s) 13%);
+    --ctl-section: hsl(var(--mono-h) var(--mono-s) 17%);
+    /* A dock circle's hover (and the studio's tabs'), a step off the plate. */
+    --ctl-bar: hsl(var(--mono-h) var(--mono-s) 19%);
+    --ctl-btn: hsl(var(--mono-h) var(--mono-s) 24%);
+    --ctl-btn-hover: hsl(var(--mono-h) var(--mono-s) 29%);
+    --ctl-track: hsl(var(--mono-h) var(--mono-s) 24%);
+    --ctl-track-hover: hsl(var(--mono-h) var(--mono-s) 29%);
+    --ctl-row: hsl(var(--mono-h) var(--mono-s) 21%);
+    --ctl-field: hsl(var(--mono-h) var(--mono-s) 24%);
+    --ctl-field-hover: hsl(var(--mono-h) var(--mono-s) 29%);
+    --ctl-field-deep-hover: hsl(var(--mono-h) var(--mono-s) 33%);
+  }
+}
+
+/* ---- Lift ------------------------------------------------------------------
+   Everything that floats — the plates, the dock circles, the studio's view
+   capsule and timeline — sits on a soft shadow and catches a rim of light
+   along its top edge. The shadow is a hairline for the outline, a tight
+   contact shadow, and a soft fall; on a dark page the shadow all but
+   vanishes, so there the rim does the lifting. The rim is dark mode's only. */
+.plate-theme {
+  --doc-shadow-panel:
+    0 0 0 0.5px hsl(var(--mono-h) 20% 20% / 0.08),
+    0 1px 2px hsl(var(--mono-h) 20% 20% / 0.08),
+    0 6px 18px -6px hsl(var(--mono-h) 25% 15% / 0.18);
+  /* Light mode has no rim: the shadow lifts the plates there. */
+  --plate-rim: transparent;
+  --pp-dock-rim: var(--plate-rim);
+}
+@media (prefers-color-scheme: dark) {
+  .plate-theme {
+    --doc-shadow-panel:
+      0 0 0 0.5px hsl(0 0% 0% / 0.6),
+      0 1px 2px hsl(0 0% 0% / 0.4),
+      0 8px 22px -6px hsl(0 0% 0% / 0.6);
+    --plate-rim: hsl(0 0% 100% / 0.12);
+  }
+}
+/* A plate's 2px border is its own ground, so the rim is painted into it: a
+   padding-box layer of the plate over a border-box gradient that is lit at
+   the top and gone within a capsule's half-height, so it follows the corners
+   round and fades down the sides. (An inset shadow would land inside the
+   border, a bevel 2px in rather than a rim.) */
+.plate-theme .panel {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--ctl-panel) 0 0) padding-box,
+    linear-gradient(var(--plate-rim), transparent 24px) border-box,
+    var(--ctl-panel);
+}
+
+/* ---- Icon buttons ----------------------------------------------------------
+   The studio's: a 31px circle round a 15px glyph (8px of padding each side),
+   rather than the kit's 34px, so one sits level with the studio's 31px text
+   buttons and readouts. */
+.plate-theme .pp-round-btn {
+  width: 31px;
+  height: 31px;
+}
+
+/* ---- Capsule ---------------------------------------------------------------
+   A bar's plate: the plates' ground, rim and shadow, rounded to a pill — the
+   studio's view switcher, and the surface a toolbar sits on. Opt in with
+   `plate-capsule`; the content sets the height. Padded like the studio's
+   timeline plate, its gap all round its 31px controls. */
+.plate-theme .plate-capsule {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: var(--space-3);
+  border: var(--border-width-thick) solid transparent;
+  border-radius: var(--radius-pill);
+  background:
+    linear-gradient(var(--ctl-panel) 0 0) padding-box,
+    linear-gradient(var(--plate-rim), transparent 24px) border-box,
+    var(--ctl-panel);
+  box-shadow: var(--doc-shadow-panel);
+}
+
+/* A toolbar in a capsule fills it, so it still folds against the capsule's
+   width. */
+.plate-theme .plate-capsule > .pp-toolbar {
+  flex: 1;
+  min-width: 0;
+}
+/* ---- A toolbar's controls: the studio timeline bar's ------------------------
+   Every control is 31px tall — an icon button is 31 wide (a 15px glyph in 8px
+   of padding each side), so the height makes it a true circle — with the
+   label face, so the bar stays level. A Platter keeps its quiet tray, but
+   unpadded: its segments fill it edge to edge, 2px apart, so a tray is
+   exactly as tall as a button beside it. A Readout rests on that same quiet
+   ground, at that height. */
+.plate-theme .plate-capsule > .pp-toolbar .pp-platter {
+  gap: 2px;
+  padding: 0;
+}
+.plate-theme .plate-capsule > .pp-toolbar .pp-platter-btn,
+.plate-theme .plate-capsule > .pp-toolbar .pp-text-btn {
+  height: 31px;
+  min-width: 31px;
+  padding: 0 var(--space-2);
+  font: var(--type-label);
+}
+.plate-theme .plate-capsule > .pp-toolbar .pp-platter-btn.has-text,
+.plate-theme .plate-capsule > .pp-toolbar .pp-text-btn {
+  padding: 0 var(--space-3);
+}
+.plate-theme .plate-capsule > .pp-toolbar :is(.pp-platter-btn, .pp-text-btn) svg {
+  width: 15px;
+  height: 15px;
+}
+.plate-theme .plate-capsule > .pp-toolbar .pp-readout {
+  box-sizing: border-box;
+  height: 31px;
+  align-items: center;
+  background: var(--ctl-btn);
+}
+/* ---- A lone Platter in a capsule: the studio's view switcher ----------------
+   Three colours and no more: the plate, its ink, and the accent. A Platter
+   brings a tray of its own, which inside a capsule is a second ground ringed
+   by the first — dropped, so the segments sit straight on the plate, and the
+   lit one's label takes the plate's colour rather than a fourth. (A toolbar's
+   Platters keep their trays, above.) */
+.plate-theme .plate-capsule > .pp-platter {
+  background: transparent;
+}
+.plate-theme .plate-capsule > .pp-platter .pp-platter-seg:has(input:checked),
+.plate-theme .plate-capsule > .pp-platter .pp-platter-btn.is-active {
+  color: var(--ctl-panel);
+}
+/* Dark, the plate's near-black sinks into the accent; the label goes white. */
+@media (prefers-color-scheme: dark) {
+  .plate-theme .plate-capsule > .pp-platter .pp-platter-seg:has(input:checked),
+  .plate-theme .plate-capsule > .pp-platter .pp-platter-btn.is-active {
+    color: white;
+  }
+}
+/* A segment under the pointer lights the way a dock circle does — only an
+   unlit one: a single-mode segment carries .pp-platter-btn too but never
+   .is-active, so both exclusions sit on the one selector, or the lit segment
+   would lose its accent under the pointer. */
+@media (hover: hover) {
+  .plate-theme .plate-capsule > .pp-platter .pp-platter-btn:not(.is-active, :has(input:checked)):hover {
+    background: var(--ctl-bar);
+  }
+}
+@media (hover: none) {
+  .plate-theme .plate-capsule > .pp-platter .pp-platter-btn:not(.is-active, :has(input:checked)):active {
+    background: var(--ctl-bar);
+  }
+}

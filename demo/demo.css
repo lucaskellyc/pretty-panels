@@ -327,8 +327,37 @@ html {
   border-radius: var(--doc-radius-pill);
   transition: background 120ms ease;
 }
-.brand:hover {
+/* Detached: the wordmark on a pill of its own, off the sidebar card — above
+   it on wide screens, floating beside the drawer toggle on narrow ones. The
+   pill is the cards' surface, so the page scrolling under it doesn't show
+   through. */
+.brand.is-pill {
+  flex: none;
+  box-sizing: border-box;
+  height: 44px;
+  /* The pair stays on one baseline; the top pad centres the name's line box
+     (about 30px) in the pill. */
+  padding: 7px var(--space-4) 0;
   background: var(--doc-surface);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 120ms ease, transform 120ms ease;
+}
+@media (hover: hover) {
+  .brand.is-pill:hover {
+    background: var(--doc-grad-light);
+  }
+}
+.brand.is-pill:active {
+  transform: scale(0.95);
+}
+.brand.is-pill:focus-visible {
+  outline: 2px solid var(--doc-accent);
+  outline-offset: 2px;
+}
+/* Above the card, a gap's width off it. */
+.sidebar > .brand {
+  margin-bottom: 12px;
 }
 .brand-name {
   font-family: var(--doc-font-display);
@@ -408,45 +437,54 @@ html {
   pointer-events: auto;
 }
 
-/* ---- Drawer toggle (narrow only). A kit TextButton floating over the page's
-   top-left corner, on the side the drawer slides in from; above the scrim (40)
-   and the drawer (50) so it can close what it opened. No shadow: it sits flat
-   on the page. `--fab-clear` is how far down it reaches, so
-   the page and the drawer's card can each start below it. ---- */
+/* ---- Drawer toggle (narrow only). A circle floating over the page's
+   top-left corner on the side the drawer slides in from, with the detached
+   wordmark (.brand.is-pill) beside it as the link home; above the scrim (40)
+   and the drawer (50) so the toggle can close what it opened. No shadow: they
+   sit flat on the page. `--fab-clear` is how far down they reach, so the page
+   and the drawer's card can each start below them. ---- */
 .docs-menu-fab {
-  display: none; /* -> block on narrow */
+  display: none; /* -> flex on narrow */
   position: fixed;
   left: max(20px, env(safe-area-inset-left));
   top: max(20px, env(safe-area-inset-top));
   z-index: 60;
+  align-items: center;
+  gap: 8px;
 }
 :root {
   --fab-clear: calc(max(20px, env(safe-area-inset-top)) + 44px);
 }
-/* A capsule a size up from the kit's text button, so it reads as *the* way
-   into the docs rather than one more control on the page. Wide enough for
-   either word, so it doesn't change size as "Menu" turns to "Close". In light
-   mode it keeps the kit's own grey plate and hover; in dark mode it takes the
-   accent (below), which the grey would sink into. */
-.docs-menu-fab .pp-text-btn {
-  height: 44px;
-  min-width: 92px;
-  padding: 0 var(--space-5);
-  font-size: var(--text-md);
-  transition: background 120ms ease, color 120ms ease, filter 120ms ease, transform 120ms ease;
+.docs-menu-fab .brand {
+  margin: 0;
 }
-.docs-menu-fab .pp-text-btn:active:not(:disabled) { transform: scale(0.95); }
-/* Dark: the same fill-and-ink pair as a solid copy chip. */
-@media (prefers-color-scheme: dark) {
-  .docs-menu-fab .pp-text-btn,
-  .docs-menu-fab .pp-text-btn:hover:not(:disabled),
-  .docs-menu-fab .pp-text-btn:active:not(:disabled) {
-    background: var(--doc-accent);
-    color: var(--doc-bg);
+/* The wordmark pill's surface and motion, as a circle. */
+.docs-menu-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--doc-surface);
+  color: var(--doc-heading);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 120ms ease, transform 120ms ease;
+}
+@media (hover: hover) {
+  .docs-menu-btn:hover {
+    background: var(--doc-grad-light);
   }
-  @media (hover: hover) {
-    .docs-menu-fab .pp-text-btn:hover:not(:disabled) { filter: brightness(1.08); }
-  }
+}
+.docs-menu-btn:active {
+  transform: scale(0.92);
+}
+.docs-menu-btn:focus-visible {
+  outline: 2px solid var(--doc-accent);
+  outline-offset: 2px;
 }
 
 /* ---- Content ---- */
@@ -480,17 +518,41 @@ html {
 }
 
 /* ---- Page footer (repo link + version) ---- */
+/* ---- Wavy rule ----
+   The docs' one divider: a period of a sine-ish wave, tiled across as a mask
+   so the line takes the chrome's border colour in either theme. Every rule
+   between sections wears it — the catalog's (.catalog-wave) and the
+   footer's. */
+:root {
+  --doc-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 5 Q6 0.5 12 5 T24 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 0 / 24px 10px;
+}
+.catalog-wave,
+.doc-footer::before {
+  height: 10px;
+  background: var(--doc-border);
+  -webkit-mask: var(--doc-wave);
+  mask: var(--doc-wave);
+}
+
 .doc-footer {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   max-width: var(--doc-content-w);
   margin: 72px auto 0;
-  padding-top: 24px;
-  border-top: 2px solid var(--doc-border-quiet);
+  /* The wave's 10px, then the gap the flat rule had under it. */
+  padding-top: 34px;
   font-size: 14px;
   color: var(--doc-quiet);
+}
+.doc-footer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
 }
 .doc-footer-link {
   display: inline-flex;
@@ -599,13 +661,13 @@ html {
 }
 
 /* ---- Live example ----
-   Leads the page, above the title, straight on the page ground. */
+   Under the header and its import line, above the props, straight on the page
+   ground. The props' own top margin spaces it from them. */
 .doc-example {
   display: flex;
-  /* Flush left with the title and text below it, not centred in the column. */
+  /* Flush left with the title and text above it, not centred in the column. */
   justify-content: flex-start;
-  padding: 48px 0 64px;
-  margin-bottom: 16px;
+  padding-top: 48px;
 }
 .doc-example .panel {
   /* The plate fills the column. Set through the width *variable* (not
@@ -620,6 +682,93 @@ html {
 .doc-example .panel-body-inner,
 .doc-example .panel-head:not(:has(> .tab-bar)) {
   padding-inline: var(--space-6);
+}
+
+/* The button examples' capsule (plates.css's .plate-capsule): it hugs the
+   buttons rather than filling the column, the studio timeline bar's 8px gap
+   between them. Too
+   narrow for one row (a phone), the buttons wrap; the radius is half a
+   single row's height (a button, the capsule's padding and its border), so
+   one row is still a pill and two are a plate with corners concentric with
+   the buttons'. */
+.doc-button-capsule {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-radius: calc(16px + var(--space-3) + var(--border-width-thick));
+}
+
+/* The splash example's stage: a framed window the contained splash fills, so
+   it plays in place rather than over the page. */
+.doc-splash-stage {
+  position: relative;
+  height: 460px;
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ctl-text) 12%, transparent);
+  display: grid;
+  place-items: center;
+}
+.doc-splash-behind {
+  margin: 0;
+  font: var(--type-label);
+  color: var(--ctl-text);
+  opacity: 0.6;
+}
+/* The dock panel example's stage: a framed window with a column over its
+   top-right corner, as Pillotalk Studio docks its inspector. */
+.doc-dock-stage {
+  position: relative;
+  width: 100%;
+  height: 420px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ctl-text) 12%, transparent);
+  display: grid;
+  place-items: center;
+}
+.doc-dock-column {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+/* The kit's plate insets, not the docs' widened 24px gutter. */
+.doc-example .pp-dock .panel-body-inner {
+  padding-inline: var(--space-4);
+}
+/* Pillotalk Studio's .pt-splash-mark. */
+.doc-splash-mark {
+  position: relative;
+  display: block;
+  width: 88px;
+  height: 88px;
+  margin-bottom: var(--space-2);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px hsl(var(--mono-h) 30% 8% / 0.12),
+    0 10px 28px -8px hsl(var(--mono-h) 30% 8% / 0.32);
+}
+.doc-splash-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.doc-splash-mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px hsl(0 0% 100% / 0.22),
+    inset 0 1px 0 hsl(0 0% 100% / 0.45);
+  pointer-events: none;
 }
 
 .doc-stack {
@@ -998,7 +1147,7 @@ html {
   flex-direction: column;
   align-items: center;
   margin: calc(-1 * var(--pad-top)) calc(-1 * var(--pad-x)) 0;
-  padding: calc(var(--pad-top) + var(--hero-top)) calc(var(--pad-x) + var(--hero-x)) 40px;
+  padding: calc(var(--pad-top) + var(--hero-top)) calc(var(--pad-x) + var(--hero-x)) 24px;
 }
 /* The ground lives on a pseudo-element so the fade can be a mask: masking the
    hero itself would fade the live controls out with it. */
@@ -1065,10 +1214,13 @@ html {
   flex: none;
   padding: 0;
 }
-/* The round play button is a fixed 34px plate — keep flex from squeezing it
-   when the seeker beside it asks for room. */
+/* The round play button is Pillotalk Studio's 31px circle (plates.css's icon
+   buttons; the hero doesn't wear the plate theme) — and flex mustn't squeeze
+   it when the seeker beside it asks for room. */
 .hero-transport > .pp-round-btn {
   flex: none;
+  width: 31px;
+  height: 31px;
 }
 
 /* Tagline + supporting line, centred under the controls. */
@@ -1092,23 +1244,50 @@ html {
   color: var(--doc-quiet);
 }
 
-/* ---- Spec strip (a quiet nameplate at the foot of the poster) ---- */
-.hero-specs {
+/* ---- Install line (the poster's foot) ----
+   The component pages' copyable import capsule, holding the install command,
+   with the repo link and the version beside it. Wraps under it on a phone. */
+.hero-install {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 8px 14px;
+  gap: 10px 12px;
   margin-top: 26px;
+}
+/* A pill of the capsule's height (its 34px button plus 4px each side), on
+   the cards' surface rather than the capsule's recess: it's a way out, not a
+   snippet. */
+.hero-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: var(--doc-radius-pill);
+  background: var(--doc-surface);
+  color: var(--doc-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 120ms ease, transform 120ms ease;
+}
+.hero-github svg {
+  display: block;
+}
+@media (hover: hover) {
+  .hero-github:hover {
+    background: var(--doc-grad-light);
+  }
+}
+.hero-github:active {
+  transform: scale(0.97);
+}
+.hero-version {
   font-family: var(--doc-font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--doc-quiet);
 }
-.hero-specs span {
-  background: var(--doc-bg);
-  padding: 4px 8px;
-  border-radius: var(--doc-radius-lg);
-}
-.hero-specs b { color: var(--doc-heading); font-weight: 600; }
 
 /* ---- Component index (a parts catalog, one cell per family) ----
    The catalog is a grid of families — Buttons, Choices, Values … — each cell a
@@ -1116,8 +1295,27 @@ html {
    sitting in a labelled tray. `auto-fill`
    sizes the run to the content column: three cells at full width, folding to
    two and then one as it narrows, with no width-specific overrides. */
+/* The bar over the catalog: the count on the left, the sort on the right,
+   lined up with the cells' captions (their 13px padding plus the caption's
+   2px). The kit's Toolbar, so it paints no ground of its own. */
+.catalog-bar {
+  margin-top: 20px;
+  padding: 0 13px 0 15px;
+}
+/* A wavy rule between the poster and the catalog (.doc-wave, above). */
+.catalog-wave {
+  /* On top of the poster's own foot. */
+  margin: 8px 15px 0;
+}
+.catalog-count {
+  font-family: var(--doc-font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--doc-heading);
+}
+
 .catalog {
-  margin-top: 72px;
+  margin-top: 14px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 14px;
@@ -1152,9 +1350,124 @@ html {
   padding: 0;
 }
 
-/* Experiments: a second, shorter run of cells under the catalog. */
-.catalog.experiments {
-  margin-top: 28px;
+/* Sorted by name: one cell across the whole column. */
+.catalog.is-flat {
+  grid-template-columns: 1fr;
+}
+
+/* Experiments: a second, shorter run of cells under the catalog, past a
+   wavy rule of its own. The cells' own 15px foot sits above the rule, so it
+   takes a little less above than below. */
+.catalog-wave.is-between {
+  margin-top: 14px;
+}
+.experiments {
+  margin-top: 18px;
+  /* The heading lines up with the count above the catalog (.catalog-bar's
+     inset). */
+  padding: 13px 13px 0;
+}
+/* Set like the component count (.catalog-count), the section's other
+   heading. */
+.experiments-title {
+  display: block;
+  margin: 0 0 12px;
+  padding-left: 2px;
+}
+
+/* One app, a whole row: its icon, what it is, and the way in — straight on
+   the page, no plate of its own, the icon in line with the cards above. */
+.experiment-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--doc-text);
+}
+/* The app's own mark, as the studio's splash sets it: a rounded tile on a
+   soft drop, with a light at its edge. */
+.experiment-icon {
+  flex: none;
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px hsl(var(--doc-hue-neutral) 30% 8% / 0.16),
+    0 8px 20px -8px hsl(var(--doc-hue-neutral) 30% 8% / 0.4),
+    inset 0 0 0 1px hsl(0 0% 100% / 0.22);
+}
+.experiment-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.experiment-title {
+  font-family: var(--doc-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--doc-heading);
+}
+.experiment-desc {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--doc-quiet);
+}
+/* The way in, and the card's only link: a pill at its end that takes the
+   accent under the pointer. */
+.experiment-open {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--doc-radius-pill);
+  background: var(--doc-surface);
+  color: var(--doc-heading);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 120ms ease, color 120ms ease, transform 120ms ease;
+}
+.experiment-open svg {
+  display: block;
+}
+@media (hover: hover) {
+  .experiment-open:hover {
+    background: var(--doc-accent);
+    color: var(--doc-bg);
+  }
+}
+.experiment-open:active {
+  transform: scale(0.95);
+}
+.experiment-open:focus-visible {
+  outline: 2px solid var(--doc-accent);
+  outline-offset: 2px;
+}
+/* On a phone the description takes the room, and the pill keeps only its
+   arrow. */
+@media (max-width: 560px) {
+  .experiment-card {
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .experiment-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+  }
+  .experiment-open {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .experiment-open-label {
+    display: none;
+  }
 }
 
 /* ---- Family tints ----
@@ -1247,10 +1560,10 @@ html {
     flex-basis: 100%;
     order: 1;
   }
-  /* Less room above and below on a phone; there's no side padding to trim,
+  /* Less room above on a phone; there's no side padding to trim,
      since the example sits flush with the column. */
   .doc-example {
-    padding: 32px 0 48px;
+    padding-top: 32px;
   }
   /* A phone's column is already narrow; the library's own inset is enough. */
   .doc-example .panel-body-inner {
@@ -1272,7 +1585,12 @@ html {
   /* The sidebar becomes an off-canvas drawer that slides in over the content;
      the floating menu button opens it and a scrim (or the button) closes it. */
   .docs-menu-fab {
-    display: block;
+    display: flex;
+  }
+  /* The floating wordmark beside the toggle stands in for the drawer's own,
+     right above where it would sit. */
+  .sidebar > .brand {
+    display: none;
   }
   .docs-scrim {
     display: block;
@@ -1322,7 +1640,6 @@ html {
   .sidebar {
     width: min(86vw, 300px);
   }
-  .sidebar .brand,
   .sidebar nav {
     zoom: 1.1;
   }

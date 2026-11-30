@@ -6,13 +6,14 @@ import lottie, { type AnimationItem } from 'lottie-web/build/player/lottie_svg';
 import { ImportLine } from './ImportLine';
 import { families, pages, type DocPage } from './catalog';
 import { PropsList } from './pages';
-import { IconButton, Slider, Stepper, TextButton } from '../src';
+import { Icon, IconButton, Menu, Slider, Stepper, TextButton, Toolbar } from '../src';
 import { version } from '../package.json';
 // Imported as URLs, not as modules: these two compositions are ~340KB of JSON
 // together, and lottie fetches them itself rather than having them inlined into
 // the demo bundle.
 import prettyUrl from './pretty.json?url';
 import panelsUrl from './panels.json?url';
+import pillotalkIconUrl from './pillotalk-studio/assets/logo.jpg';
 
 const GITHUB = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -20,13 +21,22 @@ const GITHUB = (
   </svg>
 );
 
+/** An arrow out of a box: the experiment card opens a page of its own. */
+const OPEN_ICON = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 17L17 7M9 7h8v8" />
+  </svg>
+);
+
+const REPO_URL = 'https://github.com/lucaskellyc/pretty-panels';
+
 /** Page footer — a repo link and the full package version. */
 function Footer() {
   return (
     <footer className="doc-footer">
       <a
         className="doc-footer-link"
-        href="https://github.com/lucaskellyc/pretty-panels"
+        href={REPO_URL}
         target="_blank"
         rel="noreferrer"
       >
@@ -169,11 +179,13 @@ export function App() {
             className={`sidebar${menuOpen ? ' is-open' : ''}`}
             onClick={() => setMenuOpen(false)}
           >
+            {/* The wordmark, detached from the card on a pill of its own above
+                it. Narrow, the drawer toggle below takes its place. */}
+            <a className="brand is-pill" href="#/">
+              <span className="brand-name">PrettyPanels</span>
+              <span className="brand-badge">alpha</span>
+            </a>
             <div className="sidebar-container" onClick={(e) => e.stopPropagation()}>
-              <a className="brand" href="#/">
-                <span className="brand-name">PrettyPanels</span>
-                <span className="brand-badge">alpha</span>
-              </a>
               <nav>
                 {families.map((f) => (
                   // `data-family` tints the pills in the family's hue — the same
@@ -200,14 +212,26 @@ export function App() {
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />
-          {/* The drawer's toggle: a button floating over the page's top-left
-              corner, where the drawer comes in from, narrow screens only (hidden on wide, where the sidebar is
-              always a column). It sits above the scrim so a second press closes
-              the drawer as readily as the first opened it. */}
+          {/* Narrow only (on wide the sidebar is always a column): the
+              drawer's toggle, a circle floating over the page's top-left
+              corner where the drawer comes in from, and beside it the
+              detached wordmark, standing in for the drawer's own as the link
+              home. Both sit above the scrim, so a second press of the toggle
+              closes the drawer as readily as the first opened it. */}
           <div className="docs-menu-fab">
-            <TextButton onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen}>
-              {menuOpen ? 'Close' : 'Menu'}
-            </TextButton>
+            <button
+              type="button"
+              className="docs-menu-btn"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            >
+              {menuOpen ? MENU_CLOSE : MENU_OPEN}
+            </button>
+            <a className="brand is-pill" href="#/">
+              <span className="brand-name">PrettyPanels</span>
+              <span className="brand-badge">alpha</span>
+            </a>
           </div>
         </>
       )}
@@ -230,20 +254,24 @@ function scrollContentToTop() {
   document.querySelector('.content')?.scrollTo(0, 0);
 }
 
+/** The drawer toggle's glyphs: three bars, and the cross they become. */
+const MENU_OPEN = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+    <path d="M4 6.5h16M4 12h16M4 17.5h16" />
+  </svg>
+);
+const MENU_CLOSE = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
 function DocPageView({ page }: { page: DocPage }) {
   const { Example, Guide } = page;
   // The display name carries a space ("Title Bar"); the export doesn't.
   const importLine = `import { ${page.name.replace(/\s/g, '')} } from 'pretty-panels';`;
   return (
     <article className="doc">
-      {/* The live example leads the page, above the title. Optional per page —
-          Panel has no example, so this must not render an undefined component. */}
-      {Example && (
-        <div className="doc-example">
-          <Example />
-        </div>
-      )}
-
       <header className="doc-head">
         <h1 className="doc-title">{page.name}</h1>
         <p className="doc-summary">{page.summary}</p>
@@ -252,6 +280,15 @@ function DocPageView({ page }: { page: DocPage }) {
           <ImportLine code={importLine} label={`Copy import for ${page.name}`} />
         </div>
       </header>
+
+      {/* The live example, under the header and its import line and above the
+          props. Optional per page — a page without one must not render an
+          undefined component. */}
+      {Example && (
+        <div className="doc-example plate-theme">
+          <Example />
+        </div>
+      )}
 
       {Guide && <Guide />}
 
@@ -278,21 +315,6 @@ const BENCH_FPS = [12, 24, 60];
  *  open on a different rate (or add a rung to BENCH_FPS above and point at it —
  *  the Stepper's bounds and readout both derive from the array). */
 const BENCH_FPS_START = 1;
-
-/* Sized for IconButton's 34px round plate. The triangle is nudged right: its
-   mass sits toward the flat edge, so a geometrically centred play glyph reads
-   as left-of-centre inside a circle. The pause bars are symmetric and need no
-   such correction. */
-const PLAY_ICON = (
-  <svg width="14" height="14" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-    <path d="M2 1v10l9-5z" transform="translate(0.7 0)" />
-  </svg>
-);
-const PAUSE_ICON = (
-  <svg width="14" height="14" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-    <path d="M2 1h3v10H2zM7 1h3v10H7z" />
-  </svg>
-);
 
 /** The hero — a motion bench. Two Lottie stages run off a single posterized
  *  clock, and the transport under them is real pretty-panels hardware: a
@@ -403,7 +425,7 @@ function HeroBench() {
           onChange={setPlaying}
           label={playing ? 'Pause' : 'Play'}
         >
-          {playing ? PAUSE_ICON : PLAY_ICON}
+          <Icon name={playing ? 'pause' : 'play'} size={15} />
         </IconButton>
         <div
           className="hero-seek"
@@ -439,56 +461,140 @@ function HeroBench() {
         Quickly assemble sophisticated control-panel UIs with an intuitive set of components.
       </p>
 
-      <div className="hero-specs">
-        <span>
-          <b>{pages.length} components</b>
-        </span>
-        <span>v{version}</span>
+      {/* The install command, with the repo and the release it installs
+          beside it. */}
+      <div className="hero-install">
+        <ImportLine code="npm install pretty-panels" lang="sh" label="Copy install command" />
+        <a className="hero-github" href={REPO_URL} target="_blank" rel="noreferrer">
+          {GITHUB}
+          <span>GitHub</span>
+        </a>
+        <span className="hero-version">v{version}</span>
       </div>
     </div>
   );
 }
 
+/** How the catalog is laid out: in its family cells, or one run by name. */
+type CatalogSort = 'family' | 'az' | 'za';
+
+const SORT_LABELS: Record<CatalogSort, string> = {
+  family: 'By family',
+  az: 'Name A–Z',
+  za: 'Name Z–A',
+};
+
+/** The sort button's glyph — the kit's set has none: a pair of arrows, one
+ *  up and one down. */
+const SORT_ICON = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4" />
+  </svg>
+);
+
+/** One component's card. `data-family` tints it in its family's hue, so a
+ *  card keeps its colour when a name sort takes it out of its family's cell. */
+function CatalogCard({ page }: { page: DocPage }) {
+  return (
+    <li data-family={page.family}>
+      <a className="catalog-row" href={`#/${page.slug}`}>
+        <span className="catalog-name">{page.name}</span>
+      </a>
+    </li>
+  );
+}
+
 function Overview() {
+  const [sort, setSort] = useState<CatalogSort>('family');
+  const [sortOpen, setSortOpen] = useState(false);
+  const sortButton = useRef<HTMLButtonElement>(null);
+  const byName = sort === 'family' ? [] : [...pages].sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === 'za') byName.reverse();
+
   return (
     <article className="home">
       <HeroBench />
-      <section className="catalog">
-        {families.map((f) => (
-          // `data-family` tints the cell's caption and every card inside it in
-          // the family's own hue; the Experiments cell below carries none and
-          // stays on the neutral palette.
-          <div className="catalog-cell" data-family={f.label} key={f.label}>
-            <h3 className="catalog-cell-title">{f.label}</h3>
+      <div className="catalog-wave" aria-hidden="true" />
+      <Toolbar
+        className="catalog-bar"
+        label="Components"
+        end={
+          <TextButton
+            ref={sortButton}
+            icon={SORT_ICON}
+            aria-haspopup="menu"
+            aria-expanded={sortOpen}
+            onClick={() => setSortOpen((o) => !o)}
+          >
+            {SORT_LABELS[sort]}
+          </TextButton>
+        }
+      >
+        <span className="catalog-count">{pages.length} components</span>
+      </Toolbar>
+      <Menu
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        anchor={sortButton}
+        align="end"
+        label="Sort components"
+        items={(Object.keys(SORT_LABELS) as CatalogSort[]).map((id) => ({ id, label: SORT_LABELS[id], checked: sort === id }))}
+        onSelect={(id) => setSort(id as CatalogSort)}
+      />
+      {sort === 'family' ? (
+        <section className="catalog">
+          {families.map((f) => (
+            // `data-family` tints the cell's caption in the family's own hue,
+            // as its cards are; the Experiments cell below carries none and
+            // stays on the neutral palette.
+            <div className="catalog-cell" data-family={f.label} key={f.label}>
+              <h3 className="catalog-cell-title">{f.label}</h3>
+              <ul className="catalog-list">
+                {f.items.map((p) => (
+                  <CatalogCard page={p} key={p.slug} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ) : (
+        // By name, one cell across the column: the families give way to the
+        // order, but each card keeps its family's tint.
+        <section className="catalog is-flat">
+          <div className="catalog-cell">
             <ul className="catalog-list">
-              {f.items.map((p) => (
-                <li key={p.slug}>
-                  <a className="catalog-row" href={`#/${p.slug}`}>
-                    <span className="catalog-name">{p.name}</span>
-                  </a>
-                </li>
+              {byName.map((p) => (
+                <CatalogCard page={p} key={p.slug} />
               ))}
             </ul>
           </div>
-        ))}
-      </section>
-      {/* Apps built on the kit, each a page of its own beside the docs. Same
-          cell and cards as the catalog. */}
-      <section className="catalog experiments">
-        <div className="catalog-cell">
-          <h3 className="catalog-cell-title">Experiments</h3>
-          <ul className="catalog-list">
-            <li>
-              <a
-                className="catalog-row"
-                href={`${import.meta.env.BASE_URL}pillotalk-studio/`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <span className="catalog-name">Pillotalk Studio</span>
-              </a>
-            </li>
-          </ul>
+        </section>
+      )}
+      <div className="catalog-wave is-between" aria-hidden="true" />
+      {/* Apps built on the kit, each a page of its own beside the docs: a
+          feature card apiece, wider and louder than a component's, since it's
+          the kit put to work rather than one part of it. */}
+      <section className="experiments">
+        <h3 className="catalog-count experiments-title">Experiments</h3>
+        {/* Not a link itself: only the Open pill goes anywhere. */}
+        <div className="experiment-card">
+          <img className="experiment-icon" src={pillotalkIconUrl} width={64} height={64} alt="" />
+          <div className="experiment-text">
+            <span className="experiment-title">Pillotalk Studio</span>
+            <span className="experiment-desc">
+              Draw a typeface stroke by stroke, animate it on a timeline, and export it as a font, Lottie, GIF or video.
+            </span>
+          </div>
+          <a
+            className="experiment-open"
+            href={`${import.meta.env.BASE_URL}pillotalk-studio/`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open Pillotalk Studio"
+          >
+            <span className="experiment-open-label">Open</span>
+            {OPEN_ICON}
+          </a>
         </div>
       </section>
     </article>

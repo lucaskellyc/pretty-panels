@@ -73,7 +73,7 @@ export function Splash({ open, canResume, onResume, onTemplate, onScratch, onOpe
       disabled: !template,
     },
     { icon: ICONS.scratch, label: 'Start from scratch', description: 'An empty sheet with the default metrics.', onClick: onScratch },
-    { icon: ICONS.open, label: 'Open document', description: 'A .pillotalk file saved here or in the desktop studio.', onClick: onOpen },
+    { icon: ICONS.open, label: 'Open document', description: 'A .pillotalk file saved from a prior session.', onClick: onOpen },
   ];
 
   return (
@@ -108,7 +108,7 @@ const glyph = (...paths: (string | [string, 'evenodd'])[]) => (
     )}
   </svg>
 );
-const ICONS = {
+export const ICONS = {
   // play.svg
   resume: glyph('M63.125 41L18.125 67L18.125 15L63.125 41Z'),
   // diamonds.svg: four diamonds, a sheet of glyphs

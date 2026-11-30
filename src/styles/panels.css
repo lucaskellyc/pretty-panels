@@ -46,6 +46,174 @@
   padding: var(--space-2) var(--space-4);
 }
 
+/* ---- Dock panel (a plate opened from a circle in a corner) ----
+   The circle stays pinned to the corner, with the plate under it. Only the
+   circle and an open plate catch the pointer, so a column of docks can lie
+   over the work and leave the rest of it to the work. Set --pp-dock-rim to
+   light the circle's top edge (a dark page wants one; the plates' own rim is
+   the app's to paint). */
+.pp-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-height: 0;
+}
+.pp-dock.is-start {
+  align-items: flex-start;
+}
+/* The plates' surface and shadow at 48px, one flat fill so a hover darkens it
+   whole. */
+.pp-dock-orb {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--ctl-panel);
+  border: none;
+  border-radius: 50%;
+  /* No border to paint the rim into, so it is an inset light at the edge. */
+  box-shadow: var(--doc-shadow-panel), inset 0 1px 0 var(--pp-dock-rim, transparent);
+  color: var(--ctl-text);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The collapse button's hover, over the whole circle. */
+@media (hover: hover) {
+  .pp-dock-orb:hover {
+    background: var(--ctl-bar);
+  }
+}
+@media (hover: none) {
+  .pp-dock-orb:active {
+    background: var(--ctl-bar);
+  }
+}
+.pp-dock-orb:focus-visible {
+  outline: none;
+  box-shadow: var(--doc-shadow-panel), inset 0 1px 0 var(--pp-dock-rim, transparent), var(--focus-ring);
+}
+/* The icon and the close glyph share the circle's middle and swap with the
+   plate: one shrinks away as the other grows in. */
+.pp-dock-icon {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    scale var(--dur-base) var(--ease-out);
+}
+.pp-dock-icon.is-close,
+.pp-dock.is-open .pp-dock-icon:not(.is-close) {
+  opacity: 0;
+  scale: 0;
+}
+.pp-dock.is-open .pp-dock-icon.is-close {
+  opacity: 1;
+  scale: 1;
+}
+
+/* The plate scales out of the circle's middle and back into it. The origin
+   reaches up past the gap (and, as a bottom sheet, the drop) to the circle,
+   and in from the plate's edge by half the circle. Closed, it is still laid
+   out at full size, just scaled to nothing and out of reach (DockPanel makes
+   it inert). */
+.pp-dock > .panel {
+  --pp-dock-orb-y: calc(-1 * (var(--pp-dock-drop, 0px) + var(--space-3)) - 24px);
+  flex: none;
+  margin-top: var(--pp-dock-drop, 0px);
+  transform-origin: calc(100% - 24px) var(--pp-dock-orb-y);
+  scale: 0;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    scale var(--dur-slow) var(--ease-out),
+    opacity var(--dur-base) var(--ease-out),
+    visibility 0s linear var(--dur-slow);
+}
+.pp-dock.is-start > .panel {
+  transform-origin: 24px var(--pp-dock-orb-y);
+}
+.pp-dock.is-open > .panel {
+  scale: 1;
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    scale var(--dur-slow) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    visibility 0s;
+}
+/* Headerless, the body takes the header's place at the top. */
+.pp-dock > .panel > .panel-body > .panel-body-inner {
+  padding-top: var(--space-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-dock > .panel,
+  .pp-dock.is-open > .panel {
+    transition-property: opacity, visibility;
+  }
+  .pp-dock > .panel {
+    scale: 1;
+  }
+}
+
+/* `reserve`: the dock gives up height to the work, and its body scrolls
+   inside — DockPanel measures the room into --pp-dock-body-room. */
+.pp-dock.is-scrolling {
+  flex: 0 1 auto;
+}
+.pp-dock.is-scrolling > .panel > .panel-body {
+  max-height: var(--pp-dock-body-room, none);
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* Where the scroll cuts the content off, it fades out instead of slicing a
+     section square across. Each edge fades only while there is more that way:
+     the fades ride the body's own scroll timeline, which is inactive when
+     nothing overflows, leaving both at 0. */
+  -webkit-mask-image: linear-gradient(
+    transparent,
+    #000 var(--pp-dock-fade-top),
+    #000 calc(100% - var(--pp-dock-fade-bottom)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    transparent,
+    #000 var(--pp-dock-fade-top),
+    #000 calc(100% - var(--pp-dock-fade-bottom)),
+    transparent
+  );
+  animation: pp-dock-fade linear both;
+  animation-timeline: scroll(self);
+}
+.pp-dock.is-scrolling > .panel > .panel-body::-webkit-scrollbar {
+  display: none;
+}
+@property --pp-dock-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --pp-dock-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes pp-dock-fade {
+  0% { --pp-dock-fade-top: 0px; --pp-dock-fade-bottom: 32px; }
+  8% { --pp-dock-fade-top: 32px; }
+  92% { --pp-dock-fade-bottom: 32px; }
+  100% { --pp-dock-fade-top: 32px; --pp-dock-fade-bottom: 0px; }
+}
+
 /* ---- Toolbar: a layout row, not a surface ----
    Unglazed on purpose. The bar paints nothing — no ground, no edge, no lit top
    — so the only chrome in a toolbar is the controls themselves, platters and
@@ -720,6 +888,10 @@ select.dropdown-trigger {
 }
 .vector input {
   flex: 0 1 58px;
+  /* WebKit sizes the capsule's `fit-content` off each input's own width (its
+     default ~20 characters), not the flex basis, so the basis is also set as
+     the width — otherwise every field claims ~166px there and the row wraps. */
+  width: 58px;
   min-width: 0;
   height: 100%;
   border: none;
@@ -1340,6 +1512,13 @@ select.dropdown-trigger {
   place-items: center;
   padding: var(--space-4);
   background: var(--pp-splash-bg, hsl(var(--mono-h) var(--mono-s) calc((var(--mono-lit) * 100 + (1 - var(--mono-lit)) * var(--mono-l)) * 1%)));
+}
+/* `contained`: the same layer, filling its positioned ancestor rather than the
+   window, and rounded to match it. */
+.pp-splash.is-contained {
+  position: absolute;
+  z-index: 1;
+  border-radius: inherit;
 }
 .pp-splash.is-leaving {
   animation: pp-splash-out var(--dur-slow) var(--ease-out) both;
