@@ -9,6 +9,49 @@ well as features, so read the **Changed** notes before bumping a minor.
 
 ## [Unreleased]
 
+## [0.4.3-beta] — 2026-11-30
+
+The first beta: the API has settled enough to build on, and changes from here
+on are listed under **Changed** whenever they could break you.
+
+### Added
+
+- **`DockPanel`.** A `Panel` docked in a corner, opened from a circle holding
+  its icon. The circle stays pinned whether or not the plate is open; open,
+  the plate scales out of it, headerless, and the circle turns to a close
+  button. Closed, the plate stays laid out but is inert. `align` hangs it
+  from the start or end corner; `reserve` holds the open body to its parent's
+  height and scrolls it, fading at the cut edges; `sheet` opens it as a
+  bottom sheet for phones. Controlled (`collapsed` / `onCollapsedChange`) or
+  not (`defaultCollapsed`). `--pp-dock-rim` lights the circle's top edge. It
+  was Pillotalk Studio's, which now uses the kit's.
+- `SplashScreen` takes `contained`: the splash fills its nearest positioned
+  ancestor instead of the window, so it can play inside a frame.
+
+### Fixed
+
+- **`Vector` in Safari.** WebKit sized the capsule off each field's default
+  input width (about 20 characters) rather than its 58px basis, so a vec2
+  claimed 332px and the row it sat in wrapped. The fields now carry the width
+  explicitly.
+
+### Docs site
+
+- The samples wear Pillotalk Studio's plate theme — its colours, edge
+  highlight and shadows — from one stylesheet both share. Toolbars and the
+  button samples sit on capsule surfaces with the studio timeline bar's 31px
+  controls; independent toggles stand alone rather than sharing a tray; the
+  samples use the kit's own icons.
+- Each page's live example sits under the header and import line, above the
+  props. Panel and the new Dock Panel page play the studio's docked
+  inspector.
+- The sample splash screen no longer stalls halfway when Landing page is on.
+- The logo sits detached above the sidebar; on narrow screens it floats beside
+  a menu button and links home.
+- The home page gets a copyable install line with the GitHub link and version,
+  a bar over the catalog with the component count and a sort (by family or by
+  name), wavy dividers, and a reworked Experiments row.
+
 ## [0.4.2-alpha] — 2026-11-24
 
 ### Added
@@ -582,7 +625,8 @@ Five new components, and the stylesheet stops reaching for the network.
   `TextButton` and `Platter`, shipped as ESM + CJS bundles with TypeScript types
   and a single extracted stylesheet.
 
-[Unreleased]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.2-alpha...HEAD
+[Unreleased]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.3-beta...HEAD
+[0.4.3-beta]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.2-alpha...v0.4.3-beta
 [0.4.2-alpha]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.1-alpha...v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.0-alpha...v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/lucaskellyc/pretty-panels/compare/v0.3.3-alpha...v0.4.0-alpha
