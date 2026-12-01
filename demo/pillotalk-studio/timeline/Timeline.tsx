@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Toolbar } from '../../../src';
 import type { Easing, Keyframe } from './anim';
 import { FONT_GROUP, groupsFor, laneLabel, type AnimProp, type Group, type GroupId } from './channels';
@@ -18,6 +18,7 @@ import {
   setCurve,
   setLoop,
   setWork,
+  step,
   toggle,
   toggleLocked,
   toggleMuted,
@@ -31,6 +32,8 @@ const GRAB_PX = 7;
 const RETIME_PX = 3;
 /** Vertical px per frame when scrubbing the timecode readout. */
 const PX_PER_FRAME = 3;
+/** Frames a Shift-arrow moves the folded dock's scrubber. */
+const BIG_STEP = 10;
 // Seeker zoom: e-folds per px of pinch, per-event cap, and line-mode wheel px.
 const ZOOM_SPEED = 0.01;
 const ZOOM_STEP_CAP = 24;
@@ -138,6 +141,125 @@ function Readout() {
       >
         {timecode(time, FPS)}
       </span>
+    </div>
+  );
+}
+
+/**
+ * The folded dock's seek bar, for when the lanes (the canvas's scrub surface)
+ * are folded away. Press jumps the playhead, drag follows it — the whole
+ * duration, not the seeker's zoomed view — with the work area shaded behind,
+ * and the frame count and frame rate written across it.
+ *
+ * It lives in the Toolbar's `end` as a fixed-width slot, which is all the
+ * fold counts, and the bar itself reaches left from there across the free
+ * space up to the last item still on the bar (or the ⋯). So the scrubber fills
+ * whatever the bar has spare without the fold mistaking it for content.
+ */
+function Scrubber() {
+  const time = transport.useSelect((s) => s.time);
+  const work = transport.useSelect((s) => s.work);
+  const duration = anim.useSelect((s) => s.doc.duration);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [scrubbing, setScrubbing] = useState(false);
+
+  // How far past its slot the track reaches, written as --reach.
+  useLayoutEffect(() => {
+    const slot = slotRef.current;
+    const end = slot?.parentElement;
+    const bar = end?.parentElement;
+    if (!slot || !end || !bar) return;
+    const measure = () => {
+      const r = slot.getBoundingClientRect();
+      if (r.width === 0) return; // expanded: the slot is display: none
+      // local: rects are screen px, --reach the bar's own (studio.css's phone zoom).
+      const scale = bar.offsetWidth ? bar.getBoundingClientRect().width / bar.offsetWidth : 1;
+      const prev = end.previousElementSibling;
+      const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+      const from = prev ? prev.getBoundingClientRect().right + gap * scale : bar.getBoundingClientRect().left;
+      slot.style.setProperty('--reach', `${Math.max(0, (r.left - from) / scale)}px`);
+    };
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(bar);
+    sizes.observe(end);
+    sizes.observe(slot);
+    // The fold adds and drops items (and the ⋯) without resizing the bar.
+    const folds = new MutationObserver(measure);
+    folds.observe(bar, { childList: true });
+    measure();
+    return () => {
+      sizes.disconnect();
+      folds.disconnect();
+    };
+  }, []);
+
+  const timeFromClientX = (clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return clock.time;
+    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * duration;
+  };
+  const end = () => setScrubbing(false);
+  const pct = (t: number) => `${Math.max(0, Math.min(1, t / duration)) * 100}%`;
+  // Folded, the frame counter rides on the scrubber; the timecode stays its own capsule.
+  const label = (
+    <span className="tl-scrub-text">
+      <span className="tl-scrub-frame">
+        {frameAt(time, FPS)}/{frameCount(duration, FPS)}
+      </span>
+      <span className="tl-meta">{FPS} fps</span>
+    </span>
+  );
+
+  return (
+    <div className="tl-scrub-slot" ref={slotRef}>
+      <div
+        ref={trackRef}
+        className={`tl-scrub${scrubbing ? ' is-scrubbing' : ''}`}
+        style={{ '--t': pct(time), '--in': pct(work.in), '--out': pct(work.out) } as CSSProperties}
+        role="slider"
+        tabIndex={0}
+        aria-label="Playhead"
+        aria-valuemin={0}
+        aria-valuemax={duration}
+        aria-valuenow={time}
+        aria-valuetext={timecode(time, FPS)}
+        title="Drag to scrub"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          e.currentTarget.focus({ focusVisible: false } as FocusOptions);
+          setScrubbing(true);
+          seek(timeFromClientX(e.clientX));
+        }}
+        onPointerMove={(e) => {
+          if (!scrubbing) return;
+          if (e.buttons === 0) return end();
+          seek(timeFromClientX(e.clientX));
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
+        onKeyDown={(e) => {
+          const by = e.shiftKey ? BIG_STEP : 1;
+          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') step(by);
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') step(-by);
+          else if (e.key === 'Home') seek(0);
+          else if (e.key === 'End') seek(duration);
+          else return;
+          e.preventDefault();
+        }}
+      >
+        <span className="tl-scrub-range" />
+        <span className="tl-scrub-fill" />
+        {label}
+        {/* The same text in on-accent ink, clipped to the fill, so it flips
+            colour where the accent's edge crosses it (as a slider row does). */}
+        <span className="tl-scrub-ink" aria-hidden="true">
+          {label}
+        </span>
+      </div>
     </div>
   );
 }
@@ -455,6 +577,7 @@ function Timeline({
         overflowSide="top"
         end={
           <>
+          <Scrubber />
           <Readout />
           <button
             className="tl-btn tl-collapse"

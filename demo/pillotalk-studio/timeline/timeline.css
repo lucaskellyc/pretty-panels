@@ -202,6 +202,32 @@ body:has(.dock-tl.is-resizing) .pt-stage {
   transform: rotate(180deg);
 }
 
+/* local: the folded dock's seek bar (Scrubber in Timeline.tsx). The slot is
+   the fixed width the Toolbar's fold counts — the floor it always keeps — and
+   the track hangs left out of it by --reach, across the bar's free space, as
+   a pill as tall as the bar's buttons. Open, the lanes scrub, so it goes. */
+.tl-scrub-slot { position: relative; flex: none; width: 136px; height: 31px; display: none; }
+.dock-tl.is-collapsed .tl-scrub-slot { display: block; animation: tl-scrub-in var(--dur-slow) var(--ease-out); }
+@keyframes tl-scrub-in { from { opacity: 0; } }
+.tl-scrub { position: absolute; inset: 0 0 0 calc(var(--reach, 0px) * -1); overflow: hidden; border-radius: var(--radius-pill); background: var(--ctl-btn); cursor: ew-resize; outline: none; touch-action: pan-y; transition: background var(--dur-fast) var(--ease-out); }
+.tl-scrub:hover { background: var(--ctl-btn-hover); }
+.tl-scrub:focus-visible { box-shadow: var(--focus-ring); }
+/* The work area, shaded the way the seeker shades it. */
+.tl-scrub-range { position: absolute; inset-block: 0; left: var(--in); width: calc(var(--out) - var(--in)); background: color-mix(in srgb, var(--ctl-text) 10%, transparent); pointer-events: none; }
+/* Played so far, in the accent — a slider row's fill, ending at the playhead. */
+.tl-scrub-fill { position: absolute; inset: 0 auto 0 0; width: var(--t); background: var(--ctl-accent); pointer-events: none; }
+.tl-scrub:hover .tl-scrub-fill,
+.tl-scrub.is-scrubbing .tl-scrub-fill { background: var(--ctl-accent-hover); }
+/* The frame counter, written across the track: frame left, rate right. The
+   bar's own copy steps aside while folded, leaving the timecode capsule; the
+   slot is sized so the two always fit. */
+.dock-tl.is-collapsed .tl-readout .tl-meta { display: none; }
+.tl-scrub-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-3); color: var(--ctl-text); pointer-events: none; white-space: nowrap; }
+.tl-scrub-text .tl-meta { color: inherit; opacity: 0.7; }
+.tl-scrub-frame { font: var(--type-data); font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+.tl-scrub-ink { position: absolute; inset: 0; color: var(--ctl-on-track); clip-path: inset(0 calc(100% - var(--t)) 0 0); pointer-events: none; }
+.tl-scrub-ink .tl-scrub-text { color: inherit; }
+
 /* ---- Timeline / seeker --------------------------------------------------
    Vendored from the woodshop design system (components/panels.css, the `.tl-*`
    block); Timeline.tsx renders that component's markup contract. Keep this in
