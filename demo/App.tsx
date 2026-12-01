@@ -76,7 +76,10 @@ function useHashSlug() {
       // transition callback so the API captures it as the "new" state.
       const startViewTransition = (
         document as unknown as {
-          startViewTransition?: (cb: () => void) => { finished: Promise<unknown> };
+          startViewTransition?: (cb: () => void) => {
+            ready: Promise<unknown>;
+            finished: Promise<unknown>;
+          };
         }
       ).startViewTransition;
       if (!startViewTransition) {
@@ -110,6 +113,7 @@ function useHashSlug() {
           flushSync(() => setSlug(next));
           scrollContentToTop();
         });
+        transition.ready.then(rewindTransitionAnimations, () => {});
         transition.finished.then(clear, clear);
         return;
       }
@@ -121,6 +125,7 @@ function useHashSlug() {
       const transition = startViewTransition.call(document, () =>
         flushSync(() => setSlug(next)),
       );
+      transition.ready.then(rewindTransitionAnimations, () => {});
       transition.finished.then(clear, clear);
     };
     window.addEventListener('hashchange', onHash);
@@ -246,6 +251,21 @@ export function App() {
       </main>
     </div>
   );
+}
+
+/** Start every view-transition pseudo's animation from its first frame. WebKit
+ *  hands a transition the *finished* animation left over from the last one
+ *  that ran the same keyframes on the same pseudo, so from the second trip
+ *  home → page on, the sidebar's slide-in and the page's fade-in were over
+ *  before they began and both simply cut in. Chromium starts them fresh, where
+ *  this is a no-op. */
+function rewindTransitionAnimations() {
+  for (const a of document.getAnimations()) {
+    const pseudo = (a.effect as KeyframeEffect | null)?.pseudoElement;
+    if (!pseudo?.startsWith('::view-transition')) continue;
+    a.currentTime = 0;
+    a.play();
+  }
 }
 
 /** The content column is the page's scroller, not the window (see the shell
