@@ -1679,19 +1679,19 @@ html.vt-up .sidebar {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* To/from home the two pages take turns rather than cross-fading: the one
-     leaving fades out, and only then does the one arriving fade in. Each has
-     its own snapshot (`doc-page`, `home-page`), so neither is ever left at
-     full strength under the other — with home sitting in the root, which
-     doesn't animate, the leaving article used to fade out over the finished
-     home page, and for a moment the two pages overlapped. */
+  /* To/from home the two pages hand over across the rail's 260ms slide: the
+     leaving one drops away fast, and the arriving one starts only as it's
+     nearly gone, then settles in a little past the rail. The brief overlap is
+     two faint pages, never two solid ones. The out-fade has keyframes of its own rather than `reverse`, which
+     would run the ease-out backwards too — holding the old page near full
+     strength until the end while the new one was already most of the way in. */
   html.vt-home::view-transition-old(doc-page),
   html.vt-home::view-transition-old(home-page) {
-    animation: doc-page-fade 120ms cubic-bezier(0.2, 0.7, 0.2, 1) both reverse;
+    animation: doc-page-fade-out 140ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
   html.vt-home::view-transition-new(doc-page),
   html.vt-home::view-transition-new(home-page) {
-    animation: doc-page-fade 220ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
+    animation: doc-page-fade 220ms cubic-bezier(0.2, 0.7, 0.2, 1) 80ms both;
   }
 
   /* Sidebar slides in / out along its left edge. */
@@ -1724,10 +1724,13 @@ html.vt-up .sidebar {
   from { transform: translateX(-100%); opacity: 0; }
 }
 
-/* To/from home. Run forwards for the arriving page, `reverse` for the leaving
-   one — no transform, so the article never stretches between its two widths. */
+/* To/from home: the arriving page fades in, the leaving one out — no
+   transform, so the article never stretches between its two widths. */
 @keyframes doc-page-fade {
   from { opacity: 0; }
+}
+@keyframes doc-page-fade-out {
+  to { opacity: 0; }
 }
 
 /* Moving down the list: new page rises from below, old lifts out the top. */
