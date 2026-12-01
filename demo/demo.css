@@ -1355,14 +1355,10 @@ html {
   grid-template-columns: 1fr;
 }
 
-/* Experiments: a second, shorter run of cells under the catalog, past a
-   wavy rule of its own. The cells' own 15px foot sits above the rule, so it
-   takes a little less above than below. */
-.catalog-wave.is-between {
-  margin-top: 14px;
-}
+/* Experiments: a second, shorter run of cells under the catalog, set off by
+   space alone — about what the rule and its margins used to take. */
 .experiments {
-  margin-top: 18px;
+  margin-top: 40px;
   /* The heading lines up with the count above the catalog (.catalog-bar's
      inset). */
   padding: 13px 13px 0;

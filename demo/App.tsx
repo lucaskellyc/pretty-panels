@@ -590,7 +590,6 @@ function Overview() {
           </div>
         </section>
       )}
-      <div className="catalog-wave is-between" aria-hidden="true" />
       {/* Apps built on the kit, each a page of its own beside the docs: a
           feature card apiece, wider and louder than a component's, since it's
           the kit put to work rather than one part of it. */}
