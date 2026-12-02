@@ -1579,13 +1579,13 @@ select.dropdown-trigger {
 .pp-splash-logo { flex: none; display: grid; place-items: center; }
 .pp-splash-logo > :is(img, svg) { display: block; max-width: 48px; max-height: 48px; }
 .pp-splash-title {
-  font: var(--fw-bold) var(--text-3xl)/var(--lh-tight) var(--font-sans);
+  font: var(--fw-bold) var(--text-3xl)/var(--lh-tight) var(--font-splash);
   letter-spacing: var(--ls-tight);
 }
 .pp-splash-version {
   margin-top: var(--space-1);
-  font: var(--type-code);
-  font-size: var(--text-xs);
+  font: var(--type-label);
+  font-variant-numeric: tabular-nums;
   opacity: 0.75;
 }
 
@@ -1595,14 +1595,14 @@ select.dropdown-trigger {
   justify-content: space-between;
   gap: var(--space-4);
 }
-/* Status line, with the progress bar under it when `progressStyle="bar"`. */
+/* Status line, with the progress bar under it. */
 .pp-splash-load {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
-/* Recoloured from the banner's ink, matching the hairline. */
+/* Recoloured from the banner's ink. */
 .pp-splash-bar {
   --pp-progress-track: color-mix(in srgb, currentColor 15%, transparent);
   --pp-progress-fill: currentColor;
@@ -1634,23 +1634,6 @@ select.dropdown-trigger {
   line-height: var(--lh-snug);
   text-align: right;
   opacity: 0.6;
-}
-
-/* A hairline along the bottom edge, flush to the banner's corners. */
-.pp-splash-progress {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 1;
-  height: 3px;
-  background: color-mix(in srgb, currentColor 15%, transparent);
-}
-.pp-splash-progress::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--pp-splash-fill, 0%);
-  background: currentColor;
-  transition: width var(--dur-slow) var(--ease-out);
 }
 
 /* ---- Landing ----
@@ -1789,5 +1772,4 @@ select.dropdown-trigger {
      to unmount, so the animation has to happen, just instantly. */
   .pp-splash.is-leaving { animation-duration: 1ms; }
   .pp-splash-action { animation: none; }
-  .pp-splash-progress::after { transition: none; }
 }

@@ -1173,7 +1173,6 @@ export function SplashScreenExample() {
           title="Workbench"
           status={status}
           progress={progress}
-          progressStyle="bar"
           actions={landing && ready ? actions : undefined}
           actionStyle="capsule"
         />
