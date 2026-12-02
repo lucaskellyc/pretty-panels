@@ -9,6 +9,12 @@ well as features, so read the **Changed** notes before bumping a minor.
 
 ## [Unreleased]
 
+## [0.5.0-beta] — 2026-12-02
+
+Pillotalk Studio's keyframe timeline joins the kit as `TimelineDock`, beside a
+⌘K `CommandPalette`. A minor bump because `SplashScreen` drops `progressStyle`;
+see **Changed**.
+
 ### Added
 
 - **`CommandPalette`.** The ⌘K sheet: a search field over every command the
@@ -688,7 +694,8 @@ Five new components, and the stylesheet stops reaching for the network.
   `TextButton` and `Platter`, shipped as ESM + CJS bundles with TypeScript types
   and a single extracted stylesheet.
 
-[Unreleased]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.3-beta...HEAD
+[Unreleased]: https://github.com/lucaskellyc/pretty-panels/compare/v0.5.0-beta...HEAD
+[0.5.0-beta]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.3-beta...v0.5.0-beta
 [0.4.3-beta]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.2-alpha...v0.4.3-beta
 [0.4.2-alpha]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.1-alpha...v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.0-alpha...v0.4.1-alpha
