@@ -568,10 +568,12 @@
 }
 /* One mono treatment for every value this set reports, so the standalone
    capsule, the trailing value on a List / Tree row, a Table's numeric column and
-   a Menu's keystroke hint cannot drift apart. */
+   a Menu's (or the command palette's) keystroke hint cannot drift apart. */
 .pp-readout-value,
 .pp-list-meta,
 .pp-menu-shortcut,
+.pp-palette-shortcut,
+.pp-palette-foot kbd,
 .pp-table-cell.is-numeric {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -1469,6 +1471,167 @@ select.dropdown-trigger {
   margin: var(--space-1) var(--space-3);
   background: color-mix(in srgb, var(--ctl-text) 16%, transparent);
 }
+
+/* ---- Command palette (the ⌘K sheet) ----
+   A Popover's plate — the `--ctl-panel` ground in a `--ctl-row` rim — widened
+   into a sheet and hung near the top of the window over a light scrim, the
+   way a search box drops from the menu bar. The field is a value capsule, the
+   rows are a Menu's capsules a pitch taller, and the lit row takes the same
+   accent ground a hovered command does. */
+.pp-palette-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh var(--space-4) var(--space-4);
+  background: hsl(var(--mono-h) 30% 8% / 0.28);
+  animation: pp-palette-fade var(--dur-base) var(--ease-out);
+}
+/* `contained`: the same layer, filling its positioned ancestor rather than the
+   window, and rounded to match it. */
+.pp-palette-layer.is-contained {
+  position: absolute;
+  z-index: 1;
+  padding-top: 10%;
+  border-radius: inherit;
+}
+.pp-palette {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: 100%;
+  padding: var(--space-2);
+  box-sizing: border-box;
+  border: solid 2px var(--ctl-row);
+  /* Concentric with the field: half its height, plus the padding around it. */
+  border-radius: calc(20px + var(--space-2));
+  background: var(--ctl-panel);
+  color: var(--ctl-text);
+  box-shadow: var(--doc-shadow-panel), 0 24px 60px -12px hsl(var(--mono-h) 30% 8% / 0.45);
+  font: var(--type-ui);
+  font-size: var(--text-sm);
+  animation: pp-palette-in var(--dur-slow) var(--ease-out);
+}
+@keyframes pp-palette-fade { from { opacity: 0; } }
+@keyframes pp-palette-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .pp-palette-layer,
+  .pp-palette { animation: none; }
+}
+
+/* The field: a value capsule a size up, glyph leading. The ring goes on the
+   capsule rather than the input, since the input is only the text inside it. */
+.pp-palette-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--ctl-field);
+  color: var(--ctl-field-text);
+  cursor: text;
+}
+.pp-palette-search:focus-within { box-shadow: var(--focus-ring); }
+.pp-palette-search svg { flex: none; display: block; opacity: 0.6; }
+.pp-palette-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: var(--type-ui);
+  font-weight: var(--fw-medium);
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pp-palette-search input::placeholder { color: inherit; opacity: 0.55; }
+
+/* The results scroll inside the sheet rather than growing it past the window. */
+.pp-palette-list {
+  flex: 0 1 auto;
+  max-height: 320px;
+  min-height: 0;
+  margin-top: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pp-palette-group + .pp-palette-group { margin-top: var(--space-1); }
+/* A heading is a label, not a row: quieter and smaller than the commands, on
+   the labels' own left rule. */
+.pp-palette-heading {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font: var(--type-label);
+  opacity: 0.6;
+}
+.pp-palette-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.pp-palette-item[data-active] { background: var(--ctl-accent); color: white; }
+.pp-palette-item[aria-disabled] { opacity: 0.5; cursor: default; }
+.pp-palette-icon { flex: none; display: flex; }
+.pp-palette-icon svg { display: block; }
+.pp-palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Matched letters: bold, in the accent on an unlit row; the lit row is
+   already accent, so there they are just bold. */
+.pp-palette-label mark {
+  background: none;
+  color: var(--ctl-accent);
+  font-weight: var(--fw-bold);
+}
+.pp-palette-item[data-active] .pp-palette-label mark { color: inherit; }
+.pp-palette-shortcut {
+  flex: none;
+  padding-left: var(--space-3);
+  opacity: 0.6;
+}
+.pp-palette-item[data-active] .pp-palette-shortcut { opacity: 0.85; }
+.pp-palette-empty {
+  padding: var(--space-6) var(--space-3);
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* The key legend along the foot, under a hairline mixed from the ink like a
+   Menu's separator. */
+.pp-palette-foot {
+  flex: none;
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-top: 1px solid color-mix(in srgb, var(--ctl-text) 16%, transparent);
+  font-size: var(--text-xs);
+  opacity: 0.7;
+}
+.pp-palette-foot span { display: flex; align-items: center; gap: 3px; }
+.pp-palette-foot kbd {
+  min-width: 16px;
+  padding: 1px 4px;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  background: var(--ctl-row);
+  text-align: center;
+}
+.pp-palette-foot span kbd:last-of-type { margin-right: 2px; }
 
 /* ---- Collapsible section ---- */
 .collapse-section {

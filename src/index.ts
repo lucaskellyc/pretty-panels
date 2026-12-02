@@ -4,6 +4,9 @@ import './styles/index.css';
 
 // Exports are alphabetical by component name.
 
+export { CommandPalette } from './components/CommandPalette';
+export type { Command, CommandPaletteProps } from './components/CommandPalette';
+
 export { DockPanel } from './components/DockPanel';
 export type { DockPanelProps } from './components/DockPanel';
 
