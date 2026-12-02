@@ -61,16 +61,7 @@ body {
 }
 
 /* The plates' colours, shadow and rim are the shared plate theme
-   (../plates.css, on .pt-app); the timeline is a plate too, so it takes its
-   rim the same way. */
-.pt-app .dock-tl {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--ctl-panel) 0 0) padding-box,
-    linear-gradient(var(--plate-rim), transparent 24px) border-box,
-    var(--ctl-panel);
-}
-
+   (../plates.css, on .pt-app) — the timeline's included. */
 .pt-app *,
 .pt-app *::before,
 .pt-app *::after {
@@ -309,92 +300,6 @@ body {
   user-select: text;
 }
 
-/* ---- Keyframe gutters ------------------------------------------------------
-   open-action's, beside each keyable inspector control: the circle that arms
-   a setting and the diamond for the frame under the playhead.
-   ------------------------------------------------------------------------- */
-
-.insp-prop {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.insp-ctl {
-  flex: 1;
-  min-width: 0;
-}
-.insp-prop.is-locked .insp-ctl {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-/* The two glyphs stack, so the gutter is one glyph wide and the control keeps
-   nearly the panel's full width. Fixed, so a static row holds the column. */
-.insp-keys {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 18px;
-  padding: 6px 0;
-  border-radius: var(--radius-pill);
-  /* The kit's capsule ground, the same as the control beside it. */
-  background: var(--ctl-track);
-}
-
-.insp-arm {
-  flex: none;
-  box-sizing: border-box;
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border: 1.5px solid color-mix(in srgb, var(--ctl-on-track) 70%, transparent);
-  border-radius: 50%;
-  background: transparent;
-  cursor: default;
-  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-.insp-arm:hover:not(:disabled) {
-  border-color: var(--ctl-knob-on);
-}
-.insp-arm[aria-pressed='true'] {
-  background: var(--ctl-accent);
-  border-color: var(--ctl-accent);
-}
-
-/* The diamond: a key on the frame under the playhead. A rotated square, the
-   way the timeline draws `.tl-key` — hollow means the frame could take a key,
-   filled means it has one. 8px across the sides is ~11px point to point, so it
-   sits optically level with the 10px circle above it. */
-.insp-diamond {
-  flex: none;
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  margin: 1px 0;
-  padding: 0;
-  border: 1.5px solid color-mix(in srgb, var(--ctl-on-track) 70%, transparent);
-  background: transparent;
-  transform: rotate(45deg);
-  cursor: default;
-  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-.insp-diamond:hover:not(:disabled) {
-  border-color: var(--ctl-knob-on);
-}
-.insp-diamond[aria-pressed='true'] {
-  background: var(--ctl-accent);
-  border-color: var(--ctl-accent);
-}
-/* Inert on a static setting — faded rather than removed, so every row reads
-   the same and the shape is there the moment the setting is armed. */
-.insp-diamond:disabled,
-.insp-arm:disabled {
-  opacity: 0.35;
-}
-
 /* ---- Canvas ---------------------------------------------------------------
    The sidebar's other tab: a frame on the stage with a line of text set in the
    font, drawn from the glyphs' paths so it plays with the timeline.
@@ -553,12 +458,12 @@ body {
    look and grow an invisible hit area round it, sized so neighbours don't
    steal each other's taps; the glyph rows grow for real. */
 @media (pointer: coarse) {
-  .pt-app :is(.panel-collapse-btn, .stepper-btn, .insp-arm, .insp-diamond, .tl-twisty, .tl-dot, .tl-lock) {
+  .pt-app :is(.panel-collapse-btn, .stepper-btn, .pp-key-arm, .pp-key-diamond, .pp-tl-twisty, .pp-tl-dot, .pp-tl-lock) {
     position: relative;
   }
   .pt-app :is(.panel-collapse-btn, .stepper-btn)::after,
-  .pt-app :is(.insp-arm, .insp-diamond)::after,
-  .pt-app :is(.tl-twisty, .tl-dot, .tl-lock)::after {
+  .pt-app :is(.pp-key-arm, .pp-key-diamond)::after,
+  .pt-app :is(.pp-tl-twisty, .pp-tl-dot, .pp-tl-lock)::after {
     content: '';
     position: absolute;
   }
@@ -567,11 +472,11 @@ body {
     inset: -10px;
   }
   /* Stacked in an 18px gutter: out sideways, barely up and down. */
-  .pt-app :is(.insp-arm, .insp-diamond)::after {
+  .pt-app :is(.pp-key-arm, .pp-key-diamond)::after {
     inset: -3px -10px;
   }
   /* In a row 6px apart in the channel's pill: up and down, barely sideways. */
-  .pt-app :is(.tl-twisty, .tl-dot, .tl-lock)::after {
+  .pt-app :is(.pp-tl-twisty, .pp-tl-dot, .pp-tl-lock)::after {
     inset: -10px -3px;
   }
   .pt-outline-row {
@@ -613,6 +518,6 @@ body {
    a finger. The stage is left at 1: it has its own pinch. */
 .pt-dock,
 .pt-views,
-.dock-tl {
+.pp-timeline {
   zoom: var(--pt-zoom, 1);
 }

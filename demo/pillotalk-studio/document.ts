@@ -1,7 +1,7 @@
 import { createProject, toLineCap, type FontProject } from './font/model';
 import { CANVAS_DEFAULTS, type CanvasSettings } from './Canvas';
 import { DOCUMENT_EXTENSION, type PreviewSettings } from './types';
-import type { Keyframe } from './timeline/anim';
+import type { Keyframe } from '../../src';
 import { isAnimProp, type AnimProp, type GroupId } from './timeline/channels';
 import { clampDuration, DURATION, type WorkRange } from './timeline/state';
 

@@ -1,28 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { Toolbar } from '../../../src';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { Toolbar } from '../components/Toolbar';
 import type { Easing, Keyframe } from './anim';
-import { FONT_GROUP, groupsFor, laneLabel, type AnimProp, type Group, type GroupId } from './channels';
+import type { TimelineController, TimelineGroup } from './controller';
 import { GraphEditor, type GraphLane } from './GraphEditor';
 import { ChevronDownIcon, LockIcon, LoopIcon, PauseIcon, PlayIcon, SectionChevronIcon, SkipEndIcon, SkipStartIcon } from './icons';
 import { clampWindow, FULL_VIEW, rulerTicks } from './ruler';
-import {
-  anim,
-  clock,
-  FPS,
-  goEnd,
-  goStart,
-  moveKey,
-  moveKeyTo,
-  removeKey,
-  seek,
-  setCurve,
-  setLoop,
-  setWork,
-  toggle,
-  toggleLocked,
-  toggleMuted,
-  transport,
-} from './state';
 import { frameAt, frameCount, snapToFrame, timecode } from './timecode';
 
 /** How close (px) the pointer has to be to grab a work-area edge. */
@@ -31,6 +13,8 @@ const GRAB_PX = 7;
 const RETIME_PX = 3;
 /** Vertical px per frame when scrubbing the timecode readout. */
 const PX_PER_FRAME = 3;
+/** Frames a Shift-arrow moves the folded dock's scrubber. */
+const BIG_STEP = 10;
 // Seeker zoom: e-folds per px of pinch, per-event cap, and line-mode wheel px.
 const ZOOM_SPEED = 0.01;
 const ZOOM_STEP_CAP = 24;
@@ -41,17 +25,27 @@ const vars = (v: Record<string, number>): CSSProperties => v as CSSProperties;
 
 type Drag = 'scrub' | 'in' | 'out' | null;
 
+/** The dock's timeline, for the pieces inside it — the time-driven ones each
+ *  subscribe to it themselves. */
+const TimelineContext = createContext<TimelineController | null>(null);
+
+function useTimeline(): TimelineController {
+  const tl = useContext(TimelineContext);
+  if (!tl) throw new Error('pretty-panels: timeline pieces must render inside <TimelineDock>');
+  return tl;
+}
+
 /** What Delete acts on: a merged group mark (`prop: null`) or one channel's key. */
 interface Selection {
-  group: GroupId;
-  prop: AnimProp | null;
+  group: string;
+  prop: string | null;
   t: number;
 }
 
 /** A key retime in flight, measured from where it was picked up. */
 interface KeyGrab {
-  group: GroupId;
-  prop: AnimProp | null;
+  group: string;
+  prop: string | null;
   t0: number;
   t: number;
   x0: number;
@@ -62,10 +56,10 @@ interface KeyGrab {
 interface LaneKey {
   t: number;
   ease: Easing;
-  props: AnimProp[];
+  props: string[];
 }
 
-function laneKeys(group: Group, tracks: Partial<Record<AnimProp, Keyframe[]>>): LaneKey[] {
+function laneKeys(group: TimelineGroup, tracks: Partial<Record<string, Keyframe[]>>): LaneKey[] {
   const byTime = new Map<number, LaneKey>();
   for (const prop of group.props) {
     for (const key of tracks[prop] ?? []) {
@@ -84,25 +78,28 @@ function laneKeys(group: Group, tracks: Partial<Record<AnimProp, Keyframe[]>>): 
    ------------------------------------------------------------------------- */
 
 function PlayButton() {
+  const { transport, toggle } = useTimeline();
   const playing = transport.useSelect((s) => s.playing);
   return (
-    <button className="tl-btn" aria-label={playing ? 'Pause' : 'Play'} aria-pressed={playing} title="Play / pause (Space)" onClick={toggle}>
+    <button className="pp-tl-btn" aria-label={playing ? 'Pause' : 'Play'} aria-pressed={playing} title="Play / pause (Space)" onClick={toggle}>
       {playing ? <PauseIcon /> : <PlayIcon />}
     </button>
   );
 }
 
 function Playhead({ viewIn, span }: { viewIn: number; span: number }) {
+  const { transport } = useTimeline();
   const time = transport.useSelect((s) => s.time);
   return (
-    <div className="tl-playhead" style={vars({ '--t': (time - viewIn) / span })}>
-      <span className="tl-head" />
+    <div className="pp-tl-playhead" style={vars({ '--t': (time - viewIn) / span })}>
+      <span className="pp-tl-head" />
     </div>
   );
 }
 
 /** fps · frame/total, and the timecode — which doubles as a vertical scrub control. */
 function Readout() {
+  const { fps: FPS, transport, anim, clock, seek } = useTimeline();
   const time = transport.useSelect((s) => s.time);
   const duration = anim.useSelect((s) => s.doc.duration);
   const grab = useRef<{ t0: number; y0: number } | null>(null);
@@ -112,12 +109,12 @@ function Readout() {
     setScrubbing(false);
   };
   return (
-    <div className="tl-readout">
-      <span className="tl-meta">
+    <div className="pp-tl-readout">
+      <span className="pp-tl-meta">
         {FPS} fps · {frameAt(time, FPS)}/{frameCount(duration, FPS)}
       </span>
       <span
-        className={`tl-time${scrubbing ? ' is-scrubbing' : ''}`}
+        className={`pp-tl-time${scrubbing ? ' is-scrubbing' : ''}`}
         title="Drag up or down to scrub"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -142,6 +139,126 @@ function Readout() {
   );
 }
 
+/**
+ * The folded dock's seek bar, for when the lanes (the canvas's scrub surface)
+ * are folded away. Press jumps the playhead, drag follows it — the whole
+ * duration, not the seeker's zoomed view — with the work area shaded behind,
+ * and the frame count and frame rate written across it.
+ *
+ * It lives in the Toolbar's `end` as a fixed-width slot, which is all the
+ * fold counts, and the bar itself reaches left from there across the free
+ * space up to the last item still on the bar (or the ⋯). So the scrubber fills
+ * whatever the bar has spare without the fold mistaking it for content.
+ */
+function Scrubber() {
+  const { fps: FPS, transport, anim, clock, seek, step } = useTimeline();
+  const time = transport.useSelect((s) => s.time);
+  const work = transport.useSelect((s) => s.work);
+  const duration = anim.useSelect((s) => s.doc.duration);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [scrubbing, setScrubbing] = useState(false);
+
+  // How far past its slot the track reaches, written as --reach.
+  useLayoutEffect(() => {
+    const slot = slotRef.current;
+    const end = slot?.parentElement;
+    const bar = end?.parentElement;
+    if (!slot || !end || !bar) return;
+    const measure = () => {
+      const r = slot.getBoundingClientRect();
+      if (r.width === 0) return; // expanded: the slot is display: none
+      // local: rects are screen px, --reach the bar's own (a CSS zoom on the dock, as a phone layout may set).
+      const scale = bar.offsetWidth ? bar.getBoundingClientRect().width / bar.offsetWidth : 1;
+      const prev = end.previousElementSibling;
+      const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+      const from = prev ? prev.getBoundingClientRect().right + gap * scale : bar.getBoundingClientRect().left;
+      slot.style.setProperty('--reach', `${Math.max(0, (r.left - from) / scale)}px`);
+    };
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(bar);
+    sizes.observe(end);
+    sizes.observe(slot);
+    // The fold adds and drops items (and the ⋯) without resizing the bar.
+    const folds = new MutationObserver(measure);
+    folds.observe(bar, { childList: true });
+    measure();
+    return () => {
+      sizes.disconnect();
+      folds.disconnect();
+    };
+  }, []);
+
+  const timeFromClientX = (clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return clock.time;
+    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * duration;
+  };
+  const end = () => setScrubbing(false);
+  const pct = (t: number) => `${Math.max(0, Math.min(1, t / duration)) * 100}%`;
+  // Folded, the frame counter rides on the scrubber; the timecode stays its own capsule.
+  const label = (
+    <span className="pp-tl-scrub-text">
+      <span className="pp-tl-scrub-frame">
+        {frameAt(time, FPS)}/{frameCount(duration, FPS)}
+      </span>
+      <span className="pp-tl-meta">{FPS} fps</span>
+    </span>
+  );
+
+  return (
+    <div className="pp-tl-scrub-slot" ref={slotRef}>
+      <div
+        ref={trackRef}
+        className={`pp-tl-scrub${scrubbing ? ' is-scrubbing' : ''}`}
+        style={{ '--t': pct(time), '--in': pct(work.in), '--out': pct(work.out) } as CSSProperties}
+        role="slider"
+        tabIndex={0}
+        aria-label="Playhead"
+        aria-valuemin={0}
+        aria-valuemax={duration}
+        aria-valuenow={time}
+        aria-valuetext={timecode(time, FPS)}
+        title="Drag to scrub"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          e.currentTarget.focus({ focusVisible: false } as FocusOptions);
+          setScrubbing(true);
+          seek(timeFromClientX(e.clientX));
+        }}
+        onPointerMove={(e) => {
+          if (!scrubbing) return;
+          if (e.buttons === 0) return end();
+          seek(timeFromClientX(e.clientX));
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
+        onKeyDown={(e) => {
+          const by = e.shiftKey ? BIG_STEP : 1;
+          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') step(by);
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') step(-by);
+          else if (e.key === 'Home') seek(0);
+          else if (e.key === 'End') seek(duration);
+          else return;
+          e.preventDefault();
+        }}
+      >
+        <span className="pp-tl-scrub-range" />
+        <span className="pp-tl-scrub-fill" />
+        {label}
+        {/* The same text in on-accent ink, clipped to the fill, so it flips
+            colour where the accent's edge crosses it (as a slider row does). */}
+        <span className="pp-tl-scrub-ink" aria-hidden="true">
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /* ---- The timeline -------------------------------------------------------- */
 
 /**
@@ -153,20 +270,31 @@ function Readout() {
  * graph of the selected group's channels.
  */
 function Timeline({
-  selected: selectedChar,
+  groups,
   collapsed,
   onToggleCollapsed,
   tools,
   bodyRef,
 }: {
-  /** The glyph selected on the stage: its group is listed even unanimated. */
-  selected: string | null;
+  groups: readonly TimelineGroup[];
   collapsed: boolean;
   onToggleCollapsed: () => void;
   /** Extra buttons for the bar (record, still). */
   tools?: ReactNode;
   bodyRef: React.Ref<HTMLDivElement>;
 }) {
+  const tl = useTimeline();
+  const { fps: FPS, transport, anim, clock, seek, setWork, goStart, goEnd, setLoop, toggleMuted, toggleLocked, setCurve, moveKeyTo } = tl;
+  const laneLabel = tl.label;
+  // Selections and grabs name their group by id; the controller wants the group.
+  const moveKey = (id: string, prop: string | null, from: number, to: number) => {
+    const g = groups.find((x) => x.id === id);
+    if (g) tl.moveKey(g, prop, from, to);
+  };
+  const removeKey = (id: string, prop: string | null, t: number) => {
+    const g = groups.find((x) => x.id === id);
+    if (g) tl.removeKey(g, prop, t);
+  };
   const { doc, muted, locked } = anim.use();
   const duration = doc.duration;
   // The wheel handler is bound once; it reads the length through this.
@@ -180,12 +308,14 @@ function Timeline({
   const [edgeDrag, setEdgeDrag] = useState(false);
   const [overEdge, setOverEdge] = useState(false);
   const [selected, setSelected] = useState<Selection | null>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<GroupId>>(() => new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const keyGrab = useRef<KeyGrab | null>(null);
   const [retiming, setRetiming] = useState(false);
   const [graph, setGraph] = useState(false);
-  const [graphGroup, setGraphGroup] = useState<GroupId>(FONT_GROUP.id);
-  const [focusProp, setFocusProp] = useState<AnimProp | null>(null);
+  const [graphPick, setGraphGroup] = useState<string>('');
+  // The graph shows the group last picked, or the first one while that is gone.
+  const graphGroup = groups.some((g) => g.id === graphPick) ? graphPick : (groups[0]?.id ?? '');
+  const [focusProp, setFocusProp] = useState<string | null>(null);
 
   // The visible window, as fractions of the duration.
   const [view, setView] = useState(FULL_VIEW);
@@ -206,7 +336,6 @@ function Timeline({
   }, []);
   const ticks = useMemo(() => rulerTicks(viewIn, viewOut, duration, rulerW), [viewIn, viewOut, duration, rulerW]);
 
-  const groups = useMemo(() => groupsFor(doc.tracks, selectedChar), [doc.tracks, selectedChar]);
   const lanes = useMemo(
     () =>
       groups.map((group) => ({
@@ -329,7 +458,7 @@ function Timeline({
 
   /* ---- Retiming keys ---- */
 
-  const startKeyDrag = (e: PointerEvent<HTMLSpanElement>, group: GroupId, prop: AnimProp | null, t: number) => {
+  const startKeyDrag = (e: PointerEvent<HTMLSpanElement>, group: string, prop: string | null, t: number) => {
     e.stopPropagation(); // not a scrub
     if (e.button !== 0) return;
     e.preventDefault();
@@ -393,7 +522,7 @@ function Timeline({
 
   /* ---- Selection + delete ---- */
 
-  const toggleExpanded = (id: GroupId) => {
+  const toggleExpanded = (id: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
       if (!next.delete(id)) next.add(id);
@@ -411,7 +540,7 @@ function Timeline({
     return lane.props.some((p) => p.prop === selected.prop && p.keys.some((k) => k.t === selected.t));
   }, [lanes, selected]);
 
-  const isSelected = (group: GroupId, prop: AnimProp | null, t: number) =>
+  const isSelected = (group: string, prop: string | null, t: number) =>
     selected !== null && selected.group === group && selected.prop === prop && selected.t === t;
 
   // Capture phase, so a selected key claims Delete/Backspace before anything else.
@@ -427,10 +556,10 @@ function Timeline({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [selected, selectionLive]);
 
-  const keyMark = (group: GroupId, prop: AnimProp | null, t: number, ease: Easing, title: string) => (
+  const keyMark = (group: string, prop: string | null, t: number, ease: Easing, title: string) => (
     <span
       key={t}
-      className="tl-key"
+      className="pp-tl-key"
       data-ease={ease}
       aria-selected={isSelected(group, prop, t)}
       title={title}
@@ -442,22 +571,23 @@ function Timeline({
   const focus = focusProp && graphLanes.some((l) => l.prop === focusProp) ? focusProp : (graphLanes[0]?.prop ?? null);
 
   return (
-    <div className={`tl${retiming ? ' is-retiming' : ''}`}>
+    <div className={`pp-tl${retiming ? ' is-retiming' : ''}`}>
       {/* local: the kit's Toolbar, folding what a narrow bar has no room for —
           the tools, then Graph, then Loop, then the transport — into a ⋯
           sheet. The timecode and the fold button are `end`, which never folds.
           The sheet opens upward, over the stage: below, the plate's own lanes
           and the window's foot would crop it. */}
       <Toolbar
-        className="tl-bar"
+        className="pp-tl-bar"
         overflow
         overflowLabel="More timeline controls"
         overflowSide="top"
         end={
           <>
+          <Scrubber />
           <Readout />
           <button
-            className="tl-btn tl-collapse"
+            className="pp-tl-btn pp-tl-collapse"
             aria-expanded={!collapsed}
             aria-label={collapsed ? 'Expand timeline' : 'Collapse timeline'}
             title={collapsed ? 'Expand timeline' : 'Collapse timeline'}
@@ -468,23 +598,23 @@ function Timeline({
           </>
         }
       >
-        <div key="transport" className="tl-transport">
-          <button className="tl-btn" aria-label="Go to start" title="Go to start" onClick={goStart}>
+        <div key="transport" className="pp-tl-transport">
+          <button className="pp-tl-btn" aria-label="Go to start" title="Go to start" onClick={goStart}>
             <SkipStartIcon />
           </button>
           <PlayButton />
-          <button className="tl-btn" aria-label="Go to end" title="Go to end" onClick={goEnd}>
+          <button className="pp-tl-btn" aria-label="Go to end" title="Go to end" onClick={goEnd}>
             <SkipEndIcon />
           </button>
         </div>
-        <button key="loop" className="tl-btn tl-chip" aria-pressed={loop} aria-label="Loop the work area" title="Loop the work area" onClick={() => setLoop(!loop)}>
+        <button key="loop" className="pp-tl-btn pp-tl-chip" aria-pressed={loop} aria-label="Loop the work area" title="Loop the work area" onClick={() => setLoop(!loop)}>
           <LoopIcon />
           {/* Shown only once folded into the sheet, where an icon alone says less. */}
-          <span className="tl-sheet-label">Loop</span>
+          <span className="pp-tl-sheet-label">Loop</span>
         </button>
         <button
           key="graph"
-          className="tl-btn tl-chip"
+          className="pp-tl-btn pp-tl-chip"
           aria-pressed={graph}
           title={graph ? 'Show keyframe lanes' : 'Show the value graph'}
           onClick={() => setGraph((v) => !v)}
@@ -494,43 +624,43 @@ function Timeline({
         {tools}
       </Toolbar>
 
-      <div className="tl-body" ref={bodyRef}>
+      <div className="pp-tl-body" ref={bodyRef}>
         {graph ? (
-          <div className="tl-names tl-graph-names">
+          <div className="pp-tl-names pp-tl-graph-names">
             {groups.map((g) => (
               <button
                 key={g.id}
-                className={`tl-name tl-graph-group${graphGroup === g.id ? ' is-selected' : ''}`}
+                className={`pp-tl-name pp-tl-graph-group${graphGroup === g.id ? ' is-selected' : ''}`}
                 aria-pressed={graphGroup === g.id}
                 onClick={() => setGraphGroup(g.id)}
               >
-                <span className="tl-graph-text">{g.name}</span>
+                <span className="pp-tl-graph-text">{g.name}</span>
               </button>
             ))}
             {graphLanes.map(({ prop, label }, i) => (
               <button
                 key={prop}
-                className={`tl-name tl-graph-name${focus === prop ? ' is-selected' : ''}`}
+                className={`pp-tl-name pp-tl-graph-name${focus === prop ? ' is-selected' : ''}`}
                 aria-pressed={focus === prop}
                 title={`Shape ${label}`}
                 onClick={() => setFocusProp(prop)}
               >
-                <span className="tl-graph-swatch" style={vars({ '--n': i })} />
-                <span className="tl-graph-text">{label}</span>
+                <span className="pp-tl-graph-swatch" style={vars({ '--n': i })} />
+                <span className="pp-tl-graph-text">{label}</span>
               </button>
             ))}
           </div>
         ) : (
-          <div className="tl-names">
+          <div className="pp-tl-names">
             {lanes.map(({ group, props }) => {
               const open = expanded.has(group.id) && props.length > 0;
               const isMuted = muted.includes(group.id);
               const isLocked = locked.includes(group.id);
               return (
-                <div key={group.id} className="tl-group">
-                  <div className={`tl-name${isMuted ? ' is-off' : ''}${isLocked ? ' is-locked' : ''}${graphGroup === group.id ? ' is-selected' : ''}`}>
+                <div key={group.id} className="pp-tl-group">
+                  <div className={`pp-tl-name${isMuted ? ' is-off' : ''}${isLocked ? ' is-locked' : ''}${graphGroup === group.id ? ' is-selected' : ''}`}>
                     <button
-                      className="tl-twisty"
+                      className="pp-tl-twisty"
                       aria-expanded={open}
                       disabled={props.length === 0}
                       aria-label={open ? 'Hide channels' : 'Show channels'}
@@ -540,14 +670,14 @@ function Timeline({
                       <ChevronDownIcon size={11} />
                     </button>
                     <button
-                      className="tl-dot"
+                      className="pp-tl-dot"
                       aria-pressed={!isMuted}
                       aria-label={isMuted ? `Enable ${group.name} animation` : `Mute ${group.name} animation`}
                       title={isMuted ? 'Muted — the stage uses the static values' : 'Mute this group’s animation'}
                       onClick={() => toggleMuted(group.id)}
                     />
                     <button
-                      className={`tl-lock${isLocked ? ' is-on' : ''}`}
+                      className={`pp-tl-lock${isLocked ? ' is-on' : ''}`}
                       aria-pressed={isLocked}
                       aria-label={isLocked ? `Unlock ${group.name}` : `Lock ${group.name}`}
                       title={isLocked ? `${group.name} is locked — its keys take no edits` : `Lock ${group.name}`}
@@ -555,14 +685,14 @@ function Timeline({
                     >
                       <LockIcon open={!isLocked} />
                     </button>
-                    <button className="tl-label" title={`Select ${group.name} for the graph`} onClick={() => setGraphGroup(group.id)}>
+                    <button className="pp-tl-label" title={`Select ${group.name} for the graph`} onClick={() => setGraphGroup(group.id)}>
                       {group.name}
                     </button>
                   </div>
-                  <div className={`collapsible tl-props${open ? '' : ' is-collapsed'}`}>
+                  <div className={`collapsible pp-tl-props${open ? '' : ' is-collapsed'}`}>
                     <div className="collapsible-clip">
                       {props.map(({ prop, label }) => (
-                        <div key={prop} className="tl-prop-name">
+                        <div key={prop} className="pp-tl-prop-name">
                           {label}
                         </div>
                       ))}
@@ -575,7 +705,7 @@ function Timeline({
         )}
 
         <div
-          className={`tl-canvas${overEdge ? ' is-over-edge' : ''}${graph ? ' is-graph' : ''}`}
+          className={`pp-tl-canvas${overEdge ? ' is-over-edge' : ''}${graph ? ' is-graph' : ''}`}
           ref={canvasRef}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -588,9 +718,9 @@ function Timeline({
           aria-valuemin={0}
           aria-valuemax={duration}
         >
-          <div className="tl-ruler">
+          <div className="pp-tl-ruler">
             {ticks.map(({ t, major, label }) => (
-              <span key={t} className={`tl-tick${major ? ' is-major' : ''}`} style={vars({ '--t': frac(t) })}>
+              <span key={t} className={`pp-tl-tick${major ? ' is-major' : ''}`} style={vars({ '--t': frac(t) })}>
                 {major && frac(t) < 0.985 && <i>{label}</i>}
               </span>
             ))}
@@ -616,13 +746,13 @@ function Timeline({
               selected={selected && selected.group === graphGroup ? { prop: selected.prop, t: selected.t } : null}
             />
           ) : (
-            <div className="tl-lanes">
+            <div className="pp-tl-lanes">
               {lanes.map(({ group, keys, props }) => {
                 const open = expanded.has(group.id) && props.length > 0;
                 const off = muted.includes(group.id) ? ' is-off' : '';
                 return (
-                  <div key={group.id} className="tl-lane-group">
-                    <div className={`tl-lane${off}`}>
+                  <div key={group.id} className="pp-tl-lane-group">
+                    <div className={`pp-tl-lane${off}`}>
                       {keys.map((key) =>
                         keyMark(
                           group.id,
@@ -633,10 +763,10 @@ function Timeline({
                         ),
                       )}
                     </div>
-                    <div className={`collapsible tl-prop-lanes${open ? '' : ' is-collapsed'}`}>
+                    <div className={`collapsible pp-tl-prop-lanes${open ? '' : ' is-collapsed'}`}>
                       <div className="collapsible-clip">
                         {props.map(({ prop, label, keys: propKeys }) => (
-                          <div key={prop} className={`tl-prop-lane${off}`}>
+                          <div key={prop} className={`pp-tl-prop-lane${off}`}>
                             {propKeys.map((key) =>
                               keyMark(group.id, prop, key.t, key.ease ?? 'linear', `${label} · ${timecode(key.t, FPS)}`),
                             )}
@@ -650,10 +780,10 @@ function Timeline({
             </div>
           )}
 
-          <div className={`tl-range${edgeDrag ? ' is-dragging' : ''}`} style={vars({ '--in': frac(work.in), '--out': frac(work.out) })} />
+          <div className={`pp-tl-range${edgeDrag ? ' is-dragging' : ''}`} style={vars({ '--in': frac(work.in), '--out': frac(work.out) })} />
           <Playhead viewIn={viewIn} span={span} />
           {zoomed && (
-            <div className="tl-zoom" title="Double-click the seeker to fit">
+            <div className="pp-tl-zoom" title="Double-click the seeker to fit">
               {(duration / span).toFixed(1)}×
             </div>
           )}
@@ -669,14 +799,45 @@ const MIN_BODY = 48;
 const MIN_STAGE = 220;
 const FOLD_TIMEOUT_MS = 600;
 
+export interface TimelineDockProps<P extends string = string> {
+  /** The timeline it shows and edits, from `createTimeline`. */
+  timeline: TimelineController<P>;
+  /** The rows, top to bottom: each a merged lane with its keyed channels
+   *  folded under it. */
+  groups: readonly TimelineGroup<P>[];
+  /** Extra buttons for the bar, after Graph. They fold into the ⋯ first. */
+  tools?: ReactNode;
+  /** Folded to the transport bar (controlled). Pair with onCollapsedChange. */
+  collapsed?: boolean;
+  /** Start folded (uncontrolled). */
+  defaultCollapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
+  className?: string;
+  style?: CSSProperties;
+}
+
 /**
  * The full-width dock along the bottom: the timeline, a grip on its top edge
  * that sizes the lane area (double-click to fit), and a fold down to just the
  * transport bar. The stage above measures its own box and refits either way.
  */
-export function TimelineDock({ selected, tools }: { selected: string | null; tools?: ReactNode }) {
-  // Opens folded, like the studio's plates.
-  const [collapsed, setCollapsed] = useState(true);
+export function TimelineDock<P extends string = string>({
+  timeline,
+  groups,
+  tools,
+  collapsed: collapsedProp,
+  defaultCollapsed = true,
+  onCollapsedChange,
+  className,
+  style,
+}: TimelineDockProps<P>) {
+  const [collapsedState, setCollapsedState] = useState(defaultCollapsed);
+  const collapsed = collapsedProp ?? collapsedState;
+  const setCollapsed = (fn: (v: boolean) => boolean) => {
+    const next = fn(collapsed);
+    if (collapsedProp === undefined) setCollapsedState(next);
+    onCollapsedChange?.(next);
+  };
   const [folding, setFolding] = useState(false);
   const [resizing, setResizing] = useState(false);
   const [bodyH, setBodyH] = useState<number | null>(null);
@@ -745,16 +906,17 @@ export function TimelineDock({ selected, tools }: { selected: string | null; too
   return (
     <div
       ref={dockRef}
-      className={`dock-tl${collapsed ? ' is-collapsed' : ''}${resizing ? ' is-resizing' : ''}${folding ? ' is-folding' : ''}${overflowing ? ' is-overflowing' : ''}`}
+      className={`pp-timeline${collapsed ? ' is-collapsed' : ''}${resizing ? ' is-resizing' : ''}${folding ? ' is-folding' : ''}${overflowing ? ' is-overflowing' : ''}${className ? ` ${className}` : ''}`}
       style={
         {
-          ...(bodyH === null ? null : { '--tl-body-h': `${bodyH}px` }),
-          ...(gutter === null ? null : { '--tl-gutter': `${gutter}px` }),
+          ...style,
+          ...(bodyH === null ? null : { '--pp-tl-body-h': `${bodyH}px` }),
+          ...(gutter === null ? null : { '--pp-tl-gutter': `${gutter}px` }),
         } as CSSProperties
       }
     >
       <div
-        className="dock-tl-grip"
+        className="pp-timeline-grip"
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize timeline"
@@ -767,8 +929,9 @@ export function TimelineDock({ selected, tools }: { selected: string | null; too
           const dock = dockRef.current;
           const chrome = (dock?.offsetHeight ?? h0) - h0;
           // local: the pointer and the window are in screen pixels, the dock's
-          // heights in its own — which differ when it is zoomed (studio.css's
-          // phone zoom). Screen lengths are divided by the ratio to match.
+          // heights in its own — which differ when it is zoomed (a CSS zoom on
+          // the dock, as a phone layout may set). Screen lengths are divided by
+          // the ratio to match.
           const scale = dock?.offsetHeight ? dock.getBoundingClientRect().height / dock.offsetHeight : 1;
           grab.current = { y0: e.clientY, h0, scale, max: Math.max(MIN_BODY, (window.innerHeight - MIN_STAGE) / scale - chrome) };
           setResizing(true);
@@ -783,7 +946,11 @@ export function TimelineDock({ selected, tools }: { selected: string | null; too
         onPointerCancel={endResize}
         onDoubleClick={() => setBodyH(null)}
       />
-      <Timeline selected={selected} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} tools={tools} bodyRef={bodyRef} />
+      {/* The controller is generic in its channel names; the pieces inside
+          only ever hand them back, so they treat them as plain strings. */}
+      <TimelineContext.Provider value={timeline as unknown as TimelineController}>
+        <Timeline groups={groups as readonly TimelineGroup[]} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} tools={tools} bodyRef={bodyRef} />
+      </TimelineContext.Provider>
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { OVERSHOOT_OF, OVERSHOOTS, type Curve, type Keyframe } from './anim';
-import type { AnimProp } from './channels';
 import {
   curveFromHandle,
   denorm,
@@ -27,7 +26,7 @@ const STEPS = 160;
 const DRAG_PX = 2;
 
 export interface GraphLane {
-  prop: AnimProp;
+  prop: string;
   label: string;
   keys: Keyframe[];
 }
@@ -35,7 +34,7 @@ export interface GraphLane {
 /** A drag in flight. `t` follows the key as it's retimed; `t0`/`v0`/`curve0`
  *  are what Escape puts back. */
 interface Grab {
-  prop: AnimProp;
+  prop: string;
   t: number;
   which: 'key' | 'out' | 'in';
   x0: number;
@@ -49,7 +48,7 @@ interface Grab {
 export interface GraphEditorProps {
   lanes: GraphLane[];
   /** Which lane carries the keys and handles. The others draw as context. */
-  focus: AnimProp | null;
+  focus: string | null;
   viewIn: number;
   viewOut: number;
   /** Time → 0..1 across the box and back: the seeker's, so the graph and the
@@ -58,11 +57,11 @@ export interface GraphEditorProps {
   timeAt: (f: number) => number;
   fps: number;
   duration: number;
-  onSetCurve: (prop: AnimProp, t: number, curve: Curve | null) => void;
-  onMoveKeyTo: (prop: AnimProp, from: number, to: number, v: number) => void;
+  onSetCurve: (prop: string, t: number, curve: Curve | null) => void;
+  onMoveKeyTo: (prop: string, from: number, to: number, v: number) => void;
   /** Focus this key; the caller seeks to it as well. */
-  onSelectKey: (prop: AnimProp, t: number) => void;
-  selected: { prop: AnimProp | null; t: number } | null;
+  onSelectKey: (prop: string, t: number) => void;
+  selected: { prop: string | null; t: number } | null;
 }
 
 /**
@@ -102,7 +101,7 @@ export function GraphEditor({
     };
   };
 
-  const start = (e: PointerEvent, prop: AnimProp, key: Keyframe, which: Grab['which']) => {
+  const start = (e: PointerEvent, prop: string, key: Keyframe, which: Grab['which']) => {
     if (e.button !== 0) return;
     e.stopPropagation(); // the canvas underneath reads a press as a scrub
     e.preventDefault();
@@ -175,7 +174,7 @@ export function GraphEditor({
 
   if (lanes.length === 0) {
     return (
-      <div className="tl-graph is-empty" ref={box}>
+      <div className="pp-tl-graph is-empty" ref={box}>
         <span>Arm a setting's stopwatch to shape its curve here.</span>
       </div>
     );
@@ -202,14 +201,14 @@ export function GraphEditor({
   const overshoot = segment ? overshootOf(segment.key) : null;
 
   return (
-    <div className={`tl-graph${dragging ? ' is-dragging' : ''}`} ref={box}>
-      <svg className="tl-graph-lines" viewBox={`0 0 ${VB} ${VB}`} preserveAspectRatio="none">
+    <div className={`pp-tl-graph${dragging ? ' is-dragging' : ''}`} ref={box}>
+      <svg className="pp-tl-graph-lines" viewBox={`0 0 ${VB} ${VB}`} preserveAspectRatio="none">
         {lanes.map((lane) =>
           lane.prop === active?.prop ? null : (
-            <polyline key={lane.prop} className="tl-graph-line" points={polyline(lane.keys, laneRange(lane.keys))} />
+            <polyline key={lane.prop} className="pp-tl-graph-line" points={polyline(lane.keys, laneRange(lane.keys))} />
           ),
         )}
-        {active && <polyline className="tl-graph-line is-active" points={polyline(active.keys, activeRange)} />}
+        {active && <polyline className="pp-tl-graph-line is-active" points={polyline(active.keys, activeRange)} />}
         {/* Handle stems, under the knobs. */}
         {active?.keys.map((key, n) => {
           const next = active.keys[n + 1];
@@ -222,7 +221,7 @@ export function GraphEditor({
             y2: ((1 - norm(activeRange, p.v)) * VB).toFixed(1),
           });
           return (
-            <g key={key.t} className="tl-graph-stems">
+            <g key={key.t} className="pp-tl-graph-stems">
               <line {...line(h.out, key)} />
               <line {...line(h.in, next)} />
             </g>
@@ -237,9 +236,9 @@ export function GraphEditor({
         const h = next ? handlesOf(key, next) : null;
         const chosen = selected?.prop === active.prop && Math.abs(selected.t - key.t) < 0.5 / fps;
         return (
-          <div key={key.t} className="tl-graph-key-group">
+          <div key={key.t} className="pp-tl-graph-key-group">
             <span
-              className={`tl-graph-key${isShaped(key) ? ' is-shaped' : ''}`}
+              className={`pp-tl-graph-key${isShaped(key) ? ' is-shaped' : ''}`}
               aria-selected={chosen}
               title={`${active.label} · ${key.v.toFixed(2)} — drag to retime and revalue`}
               style={vars(place({ t: key.t, v: key.v }))}
@@ -248,13 +247,13 @@ export function GraphEditor({
             {h && (
               <>
                 <span
-                  className="tl-graph-handle"
+                  className="pp-tl-graph-handle"
                   title="Drag to shape the curve leaving this key"
                   style={vars(place(h.out))}
                   onPointerDown={(e) => start(e, active.prop, key, 'out')}
                 />
                 <span
-                  className="tl-graph-handle"
+                  className="pp-tl-graph-handle"
                   title="Drag to shape the curve arriving at the next key"
                   style={vars(place(h.in))}
                   onPointerDown={(e) => start(e, active.prop, key, 'in')}
@@ -267,11 +266,11 @@ export function GraphEditor({
 
       {/* Overshoot presets for the selected key's outgoing segment. */}
       {segment && (
-        <div className="tl-graph-ease" role="radiogroup" aria-label="Overshoot" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="tl-seg">
+        <div className="pp-tl-graph-ease" role="radiogroup" aria-label="Overshoot" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="pp-tl-seg">
             <button
               type="button"
-              className="tl-btn"
+              className="pp-tl-btn"
               role="radio"
               aria-checked={overshoot === null}
               title="No overshoot — back to this key's own easing"
@@ -283,7 +282,7 @@ export function GraphEditor({
               <button
                 key={o.id}
                 type="button"
-                className="tl-btn"
+                className="pp-tl-btn"
                 role="radio"
                 aria-checked={overshoot === o.id}
                 title={o.hint}
@@ -298,7 +297,7 @@ export function GraphEditor({
 
       {/* The focused lane's own numbers — every lane has its own range. */}
       {active && (
-        <div className="tl-graph-axis">
+        <div className="pp-tl-graph-axis">
           <span>{activeRange.hi.toFixed(2)}</span>
           <span>{activeRange.lo.toFixed(2)}</span>
         </div>

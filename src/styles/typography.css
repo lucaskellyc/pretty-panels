@@ -8,6 +8,8 @@
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Cascadia Code',
                'Roboto Mono', Menlo, Consolas, monospace;
   --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* The SplashScreen title's face; smaller splash text stays on --font-sans. */
+  --font-splash: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
 
   /* weights */
   --fw-regular: 400;

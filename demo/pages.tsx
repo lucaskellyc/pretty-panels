@@ -1,7 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Code } from './Code';
 import { CopyChip } from './CopyChip';
 import {
+  CommandPalette,
+  type Command,
   DockPanel,
   Icon,
   ICON_NAMES,
@@ -28,9 +30,13 @@ import {
   Table,
   type TableSort,
   Tabs,
+  createTimeline,
+  KeyRow,
   TextButton,
   TextField,
   Toggle,
+  TimelineDock,
+  type TimelineGroup,
   Toolbar,
   Tree,
   type TreeMove,
@@ -1110,6 +1116,63 @@ const BOOT_STEPS: [string, number][] = [
   ['Restoring workspace\u2026', 1],
 ];
 
+const PALETTE_COMMANDS: Command[] = [
+  { id: 'new', label: 'New project', group: 'File', icon: <Icon name="sparkle" />, shortcut: '\u2318N' },
+  { id: 'open', label: 'Open project\u2026', group: 'File', icon: <Icon name="pen" />, shortcut: '\u2318O' },
+  { id: 'export', label: 'Export movie\u2026', group: 'File', icon: <Icon name="export" />, shortcut: '\u21e7\u2318E', keywords: ['render', 'save'] },
+  { id: 'undo', label: 'Undo', group: 'Edit', icon: <Icon name="undo" />, shortcut: '\u2318Z' },
+  { id: 'duplicate', label: 'Duplicate layer', group: 'Edit', icon: <Icon name="circles" />, shortcut: '\u2318D', keywords: ['copy'] },
+  { id: 'delete', label: 'Delete layer', group: 'Edit', icon: <Icon name="trash" />, shortcut: '\u232b', keywords: ['remove'] },
+  { id: 'play', label: 'Play from start', group: 'Playback', icon: <Icon name="play" />, shortcut: '\u21e7Space' },
+  { id: 'loop', label: 'Loop work area', group: 'Playback', icon: <Icon name="loop" /> },
+  { id: 'zoom', label: 'Zoom to fit', group: 'View', icon: <Icon name="zoom-in" />, shortcut: '\u21e71' },
+  { id: 'inspector', label: 'Show inspector', group: 'View', icon: <Icon name="eye" />, shortcut: '\u2318I' },
+  { id: 'lock', label: 'Lock all layers', group: 'View', icon: <Icon name="lock" />, disabled: true },
+];
+
+/** The example opens the palette inside a framed stage, and binds \u2318K (or
+ *  Ctrl+K) while the page is up — the binding is the app's job, so it lives
+ *  here rather than in the component. Arrives open, so there's something to
+ *  see. */
+export function CommandPaletteExample() {
+  const [open, setOpen] = useState(true);
+  const [ran, setRan] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const label = PALETTE_COMMANDS.find((c) => c.id === ran)?.label;
+
+  return (
+    <Panel title="Commands">
+      <Row label="Palette">
+        <TextButton onClick={() => setOpen(true)} disabled={open}>
+          Open ⌘K
+        </TextButton>
+      </Row>
+      <div className="doc-splash-stage">
+        <p className="doc-splash-behind">{label ? `\u201c${label}\u201d ran.` : 'Press \u2318K to open.'}</p>
+        <CommandPalette
+          open={open}
+          onClose={() => setOpen(false)}
+          commands={PALETTE_COMMANDS}
+          onSelect={setRan}
+          placeholder="Search commands…"
+          contained
+        />
+      </div>
+    </Panel>
+  );
+}
+
 /** The example plays the Pillotalk Studio landing page — centered mark and
  *  title, a candy-stripe bar while it boots, then capsule choices — inside a
  *  framed stage of its own, so it never covers the docs page. */
@@ -1173,7 +1236,6 @@ export function SplashScreenExample() {
           title="Workbench"
           status={status}
           progress={progress}
-          progressStyle="bar"
           actions={landing && ready ? actions : undefined}
           actionStyle="capsule"
         />
@@ -1216,6 +1278,143 @@ export function DockPanelExample() {
   );
 }
 
+type DotProp = 'x' | 'y' | 'size';
+const DOT_GROUP: TimelineGroup<DotProp> = { id: 'dot', name: 'Dot', props: ['x', 'y', 'size'] };
+const DOT_LABELS: Record<DotProp, string> = { x: 'Position X', y: 'Position Y', size: 'Size' };
+
+/** The example animates a dot: its inspector's controls are keyable rows, and
+ *  the dock under the stage shows and retimes their keys. Arrives with a few
+ *  keys already set, so the lanes and the graph have something in them. */
+export function TimelineExample() {
+  const [base, setBase] = useState<Record<DotProp, number>>({ x: 50, y: 50, size: 48 });
+  const baseRef = useRef(base);
+  baseRef.current = base;
+  const [timeline] = useState(() => {
+    const tl = createTimeline<DotProp>({ fps: 30, duration: 4, groupOf: () => DOT_GROUP.id, label: (p) => DOT_LABELS[p] });
+    tl.replace({
+      duration: 4,
+      tracks: {
+        x: [
+          { t: 0, v: 15, ease: 'ease' },
+          { t: 2, v: 85, ease: 'ease' },
+          { t: 4, v: 15 },
+        ],
+        size: [
+          { t: 0, v: 32, ease: 'ease' },
+          { t: 1, v: 72, ease: 'ease' },
+          { t: 2, v: 32 },
+        ],
+      },
+    });
+    // Bound as it is made, so the first render already reads the base values.
+    tl.bind({
+      get: (p) => baseRef.current[p],
+      set: (p, v) => setBase((b) => (baseRef.current = { ...b, [p]: Math.round(v) })),
+    });
+    return tl;
+  });
+  useEffect(() => () => timeline.dispose(), [timeline]);
+
+  const { tracks } = timeline.anim.use().doc;
+  const time = timeline.transport.useSelect((s) => s.time);
+  const at = useMemo(
+    () => (p: DotProp) => timeline.valueAt(p, time),
+    // valueAt reads the base and the tracks: re-derive when either moves.
+    [timeline, time, tracks, base],
+  );
+  const row = (p: DotProp, min: number, max: number) => (
+    <KeyRow timeline={timeline} prop={p}>
+      <Slider label={DOT_LABELS[p]} value={Math.round(at(p))} min={min} max={max} step={1} onChange={(v) => timeline.setValue(p, v)} />
+    </KeyRow>
+  );
+
+  return (
+    <div className="doc-timeline-stage">
+      <div className="doc-timeline-view">
+        <span
+          className="doc-timeline-dot"
+          style={{ left: `${at('x')}%`, top: `${at('y')}%`, width: at('size'), height: at('size') }}
+        />
+        <div className="doc-dock-column">
+          <DockPanel title="Inspector" icon={<Icon name="dial" size={24} />} width={260} defaultCollapsed={false}>
+            <Section title="Dot">
+              {row('x', 0, 100)}
+              {row('y', 0, 100)}
+              {row('size', 8, 120)}
+            </Section>
+          </DockPanel>
+        </div>
+      </div>
+      <TimelineDock timeline={timeline} groups={[DOT_GROUP]} defaultCollapsed={false} />
+    </div>
+  );
+}
+
+export function TimelineGuide() {
+  return (
+    <>
+      <section className="doc-section">
+        <h2>Wiring one up</h2>
+        <p className="doc-prose">
+          The dock draws a timeline it is handed. <code>createTimeline</code> makes
+          one &mdash; a clock, the keyframe document and its undo history &mdash;
+          over channels you name. A channel with no track reads its static value,
+          which stays in your own state: <code>bind</code> tells the timeline how
+          to read and write it, so an edit to an unanimated setting lands where it
+          always did.
+        </p>
+        <Code lang="tsx">{`type Prop = 'x' | 'y' | 'opacity';
+
+const timeline = createTimeline<Prop>({
+  fps: 30,
+  duration: 10,
+  groupOf: () => 'layer',          // what mute and lock act on
+  label: (p) => LABELS[p],         // the lane's name
+  storageKey: 'my-app:anim',       // optional: keep keys across reloads
+});
+
+// Once, wherever your document lives:
+useEffect(() => timeline.bind({
+  get: (p) => docRef.current[p],
+  set: (p, v) => setDoc((d) => ({ ...d, [p]: v })),
+}), []);`}</Code>
+      </section>
+      <section className="doc-section">
+        <h2>Keyable controls</h2>
+        <p className="doc-prose">
+          Wrap an inspector control in <code>KeyRow</code> and it grows the gutter:
+          the circle animates the setting, the diamond keys the frame under the
+          playhead. Edits go through <code>timeline.setValue</code>, which keys an
+          armed channel and moves a static one&rsquo;s value. Read values back with{' '}
+          <code>valueAt</code> at the playhead, subscribing to the playhead only
+          when something is animated, so a still document doesn&rsquo;t redraw
+          while it&rsquo;s scrubbed.
+        </p>
+        <Code lang="tsx">{`const time = timeline.transport.useSelect((s) => s.time);
+
+<KeyRow timeline={timeline} prop="opacity">
+  <Slider
+    label="Opacity"
+    value={timeline.valueAt('opacity', time)}
+    min={0} max={100} step={1}
+    onChange={(v) => timeline.setValue('opacity', v)}
+  />
+</KeyRow>
+
+<TimelineDock timeline={timeline} groups={[{ id: 'layer', name: 'Layer', props: ['x', 'y', 'opacity'] }]} />`}</Code>
+        <p className="doc-prose">
+          The dock binds no keys of its own beyond Delete for a selected key and
+          Escape to cancel a retime: Space to play, &#8984;Z to undo, are the
+          app&rsquo;s to bind &mdash; to <code>timeline.toggle</code> and{' '}
+          <code>timeline.undo</code>, or to history of its own. Put the dock at the
+          foot of a flex column under the stage; it keeps its own height and the
+          stage takes the rest.
+        </p>
+      </section>
+    </>
+  );
+}
+
 /** Pillotalk's mark treatment: a rounded tile with a soft drop and an edge
  *  highlight (demo.css). */
 const SPLASH_MARK = (
@@ -1227,6 +1426,27 @@ const SPLASH_MARK = (
     </svg>
   </span>
 );
+
+/** Two plates side by side: a plain one with a header, and a collapsible one
+ *  whose −/+ folds the body away while the plate keeps its width. */
+export function PanelExample() {
+  const [exposure, setExposure] = useState(0.4);
+  const [grain, setGrain] = useState(true);
+  const [fps, setFps] = useState(24);
+  const [loop, setLoop] = useState(false);
+  return (
+    <div className="doc-panel-pair">
+      <Panel title="Look" width={260}>
+        <Slider label="Exposure" value={exposure} min={-2} max={2} step={0.1} onChange={setExposure} />
+        <Toggle checked={grain} onChange={setGrain} label="Film grain" />
+      </Panel>
+      <Panel title="Playback" width={260} collapsible>
+        <Stepper label="Frame rate" value={fps} min={12} max={60} step={6} onChange={setFps} />
+        <Toggle checked={loop} onChange={setLoop} label="Loop" />
+      </Panel>
+    </div>
+  );
+}
 
 export function SectionExample() {
   const [focus, setFocus] = useState(42);

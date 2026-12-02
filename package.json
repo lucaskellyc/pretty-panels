@@ -1,6 +1,6 @@
 {
   "name": "pretty-panels",
-  "version": "0.4.3-beta",
+  "version": "0.5.0-beta",
   "description": "A tiny, themeable React component library of control-panel UI — grey plates, capsule tracks, collapsible sections.",
   "type": "module",
   "license": "MIT",

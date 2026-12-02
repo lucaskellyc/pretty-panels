@@ -84,7 +84,6 @@ export function Splash({ open, canResume, onResume, onTemplate, onScratch, onOpe
       title="Pillotalk Studio"
       status={status}
       progress={progress}
-      progressStyle="bar"
       actions={ready ? actions : undefined}
       actionStyle="capsule"
       centered

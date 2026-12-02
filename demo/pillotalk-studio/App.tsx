@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { DockPanel, Platter } from '../../src';
+import { DockPanel, Platter, TimelineDock } from '../../src';
 import { exportOtf } from './font/export';
 import { CHARSET, createProject, isDrawn, shiftGlyph, toLineCap, type FontProject, type GlyphData, type LineCap } from './font/model';
 import { inkBounds } from './font/outline';
@@ -14,8 +14,7 @@ import { exportLottie } from './lottie';
 import { Outliner } from './Outliner';
 import { Splash } from './Splash';
 import { Stage } from './Stage';
-import { glyphProp, groupOf, resolveProject } from './timeline/channels';
-import type { KeyContext } from './timeline/KeyGutter';
+import { glyphProp, groupOf, groupsFor, resolveProject } from './timeline/channels';
 import {
   anim,
   bindProject,
@@ -26,12 +25,12 @@ import {
   setDuration,
   setValue,
   setWork,
+  timeline,
   toggle,
   toggleArmed,
   transport,
   unkeyAtPlayhead,
 } from './timeline/state';
-import { TimelineDock } from './timeline/Timeline';
 import { useFitView } from './view';
 
 const STORAGE_KEY = 'pillotalk-studio:project';
@@ -162,6 +161,9 @@ export function App() {
   );
 
   const animState = anim.use();
+  /** The timeline's rows: the font, then every animated glyph and the
+   *  selected one, so it can be keyed from there. */
+  const timelineGroups = useMemo(() => groupsFor(animState.doc.tracks, char), [animState.doc.tracks, char]);
   // The canvas's write-on is animation without keys.
   const animated = Object.keys(animState.doc.tracks).length > 0 || canvas.writeOn;
   // Only an animated project follows the playhead; a static one doesn't
@@ -179,15 +181,6 @@ export function App() {
     [project, animState],
   );
 
-  const keys: KeyContext = {
-    tracks: animState.doc.tracks,
-    locked: animState.locked,
-    fps: FPS,
-    time,
-    onArm: toggleArmed,
-    onKey: keyAtPlayhead,
-    onUnkey: unkeyAtPlayhead,
-  };
 
   // The sheet is laid out at the playhead, so an animated width moves its
   // neighbours; it is fitted by the static one, so playback doesn't zoom.
@@ -521,7 +514,7 @@ export function App() {
 
         <Dock
           project={shown}
-          keys={keys}
+          keys={timeline}
           char={char}
           columnClass={columnClass}
           reserve={0}
@@ -538,7 +531,7 @@ export function App() {
         />
       </div>
 
-      <TimelineDock selected={char} />
+      <TimelineDock timeline={timeline} groups={timelineGroups} />
 
       {/* Import SVGs… opens this. */}
       <input

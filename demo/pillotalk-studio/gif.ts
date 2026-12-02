@@ -2,7 +2,7 @@ import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { strokePathData, type FontProject } from './font/model';
 import { shapedGlyph } from './font/stretch';
 import { canvasScene, type CanvasSettings, type SceneLetter } from './Canvas';
-import { frameAt } from './timeline/timecode';
+import { frameAt } from '../../src';
 import type { LottieRange } from './lottie';
 
 /**

@@ -65,8 +65,10 @@
    padding-box layer of the plate over a border-box gradient that is lit at
    the top and gone within a capsule's half-height, so it follows the corners
    round and fades down the sides. (An inset shadow would land inside the
-   border, a bevel 2px in rather than a rim.) */
-.plate-theme .panel {
+   border, a bevel 2px in rather than a rim.) The timeline dock is a plate
+   too, and takes its rim the same way. */
+.plate-theme .panel,
+.plate-theme .pp-timeline {
   border-color: transparent;
   background:
     linear-gradient(var(--ctl-panel) 0 0) padding-box,

@@ -3,13 +3,14 @@ import { CHARSET, isDrawn, type FontProject, type GlyphData, type LineCap } from
 import { inkBounds } from './font/outline';
 import { autoCut } from './font/stretch';
 import { glyphProp, type TrimField } from './timeline/channels';
-import { KeyRow, type KeyContext } from './timeline/KeyGutter';
+import { KeyRow, type TimelineController } from '../../src';
+import type { AnimProp } from './timeline/channels';
 
 interface InspectorProps {
   /** The project as it stands at the playhead — every animated value sampled. */
   project: FontProject;
   /** The timeline, for the keyframe gutters beside the keyable controls. */
-  keys?: KeyContext;
+  keys?: TimelineController<AnimProp>;
   /** The glyph selected on the stage, or null for the font as a whole. */
   char: string | null;
   onWeightChange: (weight: number) => void;
@@ -56,7 +57,7 @@ function GlyphSections({
 }: {
   glyph: GlyphData;
   weight: number;
-  keys?: KeyContext;
+  keys?: TimelineController<AnimProp>;
   onTrimChange: InspectorProps['onTrimChange'];
   onBearingChange: InspectorProps['onBearingChange'];
   onWidthChange: InspectorProps['onWidthChange'];
@@ -68,7 +69,7 @@ function GlyphSections({
   return (
     <>
       <Section title="Spacing">
-        <KeyRow prop={glyphProp('width', glyph.char)} ctx={keys}>
+        <KeyRow prop={glyphProp('width', glyph.char)} timeline={keys}>
           <Stepper
             label="Width"
             hint={ink ? `Advance — ink ${Math.round(ink.xMax - ink.xMin)} u wide` : 'Advance'}
@@ -100,7 +101,7 @@ function GlyphSections({
       </Section>
 
       <Section title="Position">
-        <KeyRow prop={glyphProp('offsetY', glyph.char)} ctx={keys}>
+        <KeyRow prop={glyphProp('offsetY', glyph.char)} timeline={keys}>
           <Stepper
             label="Vertical offset"
             hint="Up from the baseline; negative drops it"
@@ -140,7 +141,7 @@ function GlyphSections({
       <Section title="Trim paths">
         {glyph.strokes?.length ? (
           TRIMS.map(({ field, label, min, fallback }) => (
-            <KeyRow key={field} prop={glyphProp(field, glyph.char)} ctx={keys}>
+            <KeyRow key={field} prop={glyphProp(field, glyph.char)} timeline={keys}>
               <Slider
                 label={label}
                 value={glyph[field] ?? fallback}
@@ -223,7 +224,7 @@ export function Inspector({
         />
       ) : (
         <Section title="Parameters">
-          <KeyRow prop="weight" ctx={keys}>
+          <KeyRow prop="weight" timeline={keys}>
             <Slider
               label="Weight"
               value={project.strokeWeight}
@@ -234,7 +235,7 @@ export function Inspector({
               format={(v) => `${Math.round(v)} u`}
             />
           </KeyRow>
-          <KeyRow prop="tracking" ctx={keys}>
+          <KeyRow prop="tracking" timeline={keys}>
             <Slider
               label="Tracking"
               value={Math.round(project.tracking ?? 0)}
@@ -245,7 +246,7 @@ export function Inspector({
               format={units}
             />
           </KeyRow>
-          <KeyRow prop="offsetY" ctx={keys}>
+          <KeyRow prop="offsetY" timeline={keys}>
             <Stepper
               label="Vertical offset"
               hint="Every glyph, up from the baseline"
@@ -255,7 +256,7 @@ export function Inspector({
               format={units}
             />
           </KeyRow>
-          <KeyRow prop="stretch" ctx={keys}>
+          <KeyRow prop="stretch" timeline={keys}>
             <Slider
               label="Height"
               value={project.stretch ?? 0}

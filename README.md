@@ -138,75 +138,67 @@ override one on any subtree, no marker needed:
 Grouped by family, mirroring the documentation site. Alphabetical within each
 family.
 
-**Buttons**
+**Controls**
 
-| Component    | What it is                                                           |
-| ------------ | -------------------------------------------------------------------- |
+| Component | What it is |
+| --------- | ---------- |
 | `IconButton` | Round icon button. An action, or `mode="toggle"` for an on/off state. |
-| `TextButton` | Capsule text button with an optional leading icon; same two modes.   |
-
-**Choices**
-
-| Component    | What it is                                           |
-| ------------ | ---------------------------------------------------- |
 | `RadioGroup` | Row of dot-and-label choices over real radio inputs. |
 | `Select`     | Track capsule that opens its choices as a `Menu`.    |
+| `TextButton` | Capsule text button with an optional leading icon; same two modes.   |
 | `Toggle`     | Capsule on/off switch with optional label + hint.    |
 
-**Glyphs**
+**Inputs**
 
-| Component | What it is                                                                  |
-| --------- | --------------------------------------------------------------------------- |
-| `Icon`    | A glyph from the kit's own set, by name. Solid, 16px, inked in `currentColor`. |
-
-**Groups**
-
-| Component  | What it is                                                                |
-| ---------- | ------------------------------------------------------------------------- |
-| `GaugeRow` | Evenly-spaced strip of `Gauge` dials.                                     |
-| `Menu`     | Commands on a floating sheet: a context menu, or the menu a `⋯` button opens. Ticks, keystroke hints, the ARIA keyboard. |
-| `Platter`  | Capsule tray of icon / text buttons, row or column. `mode="single"` makes it one choice instead of many. |
-
-**Layout**
-
-| Component  | What it is                                                   |
-| ---------- | ------------------------------------------------------------ |
-| `Section`  | Collapsible titled section (smooth wipe).                    |
-| `Tabs`     | Capsule tab strip; flush plate header via `Panel`'s `title`. |
-
-**Monitors**
-
-| Component | What it is                                                   |
-| --------- | ------------------------------------------------------------ |
-| `Gauge`   | Read-only 270° arc gauge with a tabular readout and caption. |
-| `ProgressBar` | Recessed capsule that fills; candy-stripes once full, or runs indeterminate. |
-| `Readout` | Capsule that states a value and nothing else — nothing to touch. |
-
-**Structures**
-
-| Component | What it is                                                              |
-| --------- | ----------------------------------------------------------------------- |
-| `List`    | Stack of capsule rows with a mono readout pinned right; optionally reorderable. |
-| `Table`   | `List`'s rows arranged by column; opt-in sortable headings, mono numeric columns. |
-| `Tree`    | `List`'s rows arranged by depth; a drag picks both the gap and the depth. |
-
-**Surfaces**
-
-| Component | What it is                                                                 |
-| --------- | -------------------------------------------------------------------------- |
-| `Panel`   | Plate with optional header + padded body; collapsibly folds its body away. |
-| `Popover` | A surface that floats over the work, anchored to an element or to a point. Holds anything; stays on screen; dismisses itself. |
-| `SplashScreen` | Startup banner: artwork edge to edge, the app's mark, name and version, and a line of loading status. Fades itself out. |
-| `Toolbar` | Surfaceless row for `Platter`s and `Readout`s: controls lead, status pins to the end. Folds what doesn't fit into a `⋯`. |
-
-**Values**
-
-| Component   | What it is                                                           |
-| ----------- | -------------------------------------------------------------------- |
+| Component | What it is |
+| --------- | ---------- |
 | `Slider`    | Label + value + capsule track; relative drag, click to type, keyboard arrows. |
 | `Stepper`   | −/+ around a readout; bounds disable the buttons, click the value to type. |
 | `TextField` | Track capsule for free-form entry, set in the mono face.              |
 | `Vector`    | 2–4 fused numeric fields; drag-to-scrub, optional color mode.         |
+
+**Display**
+
+| Component | What it is |
+| --------- | ---------- |
+| `Gauge`   | Read-only 270° arc gauge with a tabular readout and caption. |
+| `Icon`    | A glyph from the kit's own set, by name. Solid, 16px, inked in `currentColor`. |
+| `ProgressBar` | Recessed capsule that fills; candy-stripes once full, or runs indeterminate. |
+| `Readout` | Capsule that states a value and nothing else — nothing to touch. |
+
+**Collections**
+
+| Component | What it is |
+| --------- | ---------- |
+| `List`    | Stack of capsule rows with a mono readout pinned right; optionally reorderable. |
+| `Menu`     | Commands on a floating sheet: a context menu, or the menu a `⋯` button opens. Ticks, keystroke hints, the ARIA keyboard. |
+| `Table`   | `List`'s rows arranged by column; opt-in sortable headings, mono numeric columns. |
+| `Tree`    | `List`'s rows arranged by depth; a drag picks both the gap and the depth. |
+
+**Layout**
+
+| Component | What it is |
+| --------- | ---------- |
+| `GaugeRow` | Evenly-spaced strip of `Gauge` dials.                                     |
+| `Platter`  | Capsule tray of icon / text buttons, row or column. `mode="single"` makes it one choice instead of many. |
+| `Section`  | Collapsible titled section (smooth wipe).                    |
+| `Tabs`     | Capsule tab strip; flush plate header via `Panel`'s `title`. |
+| `Toolbar` | Surfaceless row for `Platter`s and `Readout`s: controls lead, status pins to the end. Folds what doesn't fit into a `⋯`. |
+
+**Surfaces**
+
+| Component | What it is |
+| --------- | ---------- |
+| `Panel`   | Plate with optional header + padded body; collapsibly folds its body away. |
+| `Popover` | A surface that floats over the work, anchored to an element or to a point. Holds anything; stays on screen; dismisses itself. |
+
+**Blocks**
+
+| Component | What it is |
+| --------- | ---------- |
+| `CommandPalette` | The ⌘K sheet: a search field over every command, narrowing as you type, with group headings, keystroke hints and the matched letters in bold. Run with Enter. |
+| `SplashScreen` | Startup banner: artwork edge to edge, the app's mark, name and version, and a line of loading status. Fades itself out. |
+| `TimelineDock` | A keyframe timeline on a full-width plate: transport, a seeker with a work area, a lane per group and a graph editor for the curves. Drives a `createTimeline()` controller; `KeyRow` gives an inspector control its keyframe gutter. |
 
 All prop types are exported (e.g. `SliderProps`, `PanelProps`).
 

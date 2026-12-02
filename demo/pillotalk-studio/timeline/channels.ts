@@ -12,7 +12,7 @@
  * the dock doesn't carry a row for every character.
  */
 import { CHARSET, type FontProject, type GlyphData } from '../font/model';
-import { sampleTrack, type Keyframe } from './anim';
+import { sampleTrack, type Keyframe } from '../../../src';
 
 export type GlyphField = 'width' | 'offsetY' | 'trimStart' | 'trimEnd' | 'trimOffset';
 export type TrimField = 'trimStart' | 'trimEnd' | 'trimOffset';
@@ -103,9 +103,6 @@ export function groupsFor(tracks: Partial<Record<AnimProp, Keyframe[]>>, selecte
   if (selected) animated.add(selected);
   return [FONT_GROUP, ...CHARSET.filter((c) => animated.has(c)).map(glyphGroup)];
 }
-
-export const findGroup = (id: GroupId): Group | undefined =>
-  id === FONT_GROUP.id ? FONT_GROUP : id.startsWith('glyph:') ? glyphGroup(id.slice(6)) : undefined;
 
 /** The label the timeline shows: title case, like the rest of its chrome. */
 export const laneLabel = (prop: AnimProp): string => channelOf(prop).label.replace(/\b\w/g, (c) => c.toUpperCase());

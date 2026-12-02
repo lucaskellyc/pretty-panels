@@ -28,12 +28,10 @@ export interface SplashScreenProps {
   /** What's loading right now, along the banner's foot ("Initializing
    *  plug-ins…"). Announced politely as it changes. */
   status?: ReactNode;
-  /** Load progress, 0–1, drawn as a hairline along the bottom edge. Omit for no
-   *  line at all — the status text alone is the classic look. */
+  /** Load progress, 0–1, drawn as a ProgressBar under the status that
+   *  candy-stripes once it's full. Omit for no bar — the status text alone is
+   *  the classic look. */
   progress?: number;
-  /** How `progress` is drawn: `'line'`, the hairline along the bottom edge, or
-   *  `'bar'`, a ProgressBar under the status that candy-stripes once it's full. */
-  progressStyle?: 'line' | 'bar';
   /** Turns the splash into a landing page: once set, the status and progress
    *  give way to these as a row of cards that fade in, and the banner stays up
    *  until the app flips `open` false — usually from one of their `onClick`s.
@@ -85,7 +83,6 @@ export const SplashScreen = forwardRef<HTMLDivElement, SplashScreenProps>(functi
   version,
   status,
   progress,
-  progressStyle = 'line',
   actions,
   actionStyle = 'card',
   fullscreen = false,
@@ -137,8 +134,6 @@ export const SplashScreen = forwardRef<HTMLDivElement, SplashScreenProps>(functi
   }, []);
 
   if (!mounted) return null;
-
-  const pct = !landing && progress != null ? Math.round(Math.max(0, Math.min(1, progress)) * 1000) / 10 : null;
 
   return (
     <div ref={ref}
@@ -195,7 +190,7 @@ export const SplashScreen = forwardRef<HTMLDivElement, SplashScreenProps>(functi
                 <div className="pp-splash-status" role="status">
                   {status}
                 </div>
-                {progress != null && progressStyle === 'bar' && (
+                {progress != null && (
                   <ProgressBar className="pp-splash-bar" value={progress} labelledBy={titleId} />
                 )}
               </>
@@ -203,17 +198,6 @@ export const SplashScreen = forwardRef<HTMLDivElement, SplashScreenProps>(functi
           </div>
           {children != null && <div className="pp-splash-credits">{children}</div>}
         </div>
-        {pct != null && progressStyle === 'line' && (
-          <div
-            className="pp-splash-progress"
-            role="progressbar"
-            aria-labelledby={titleId}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={pct}
-            style={{ ['--pp-splash-fill' as string]: `${pct}%` }}
-          />
-        )}
       </div>
     </div>
   );

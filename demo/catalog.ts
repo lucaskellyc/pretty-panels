@@ -17,9 +17,11 @@ import {
   GaugeRowExample,
   IconButtonExample,
   IconExample,
+  CommandPaletteExample,
   ListExample,
   MenuExample,
   MenuGuide,
+  PanelExample,
   PlatterExample,
   PopoverExample,
   PopoverGuide,
@@ -35,6 +37,8 @@ import {
   TabsExample,
   TextButtonExample,
   TextFieldExample,
+  TimelineExample,
+  TimelineGuide,
   ToggleExample,
   ToolbarExample,
   TreeExample,
@@ -43,18 +47,19 @@ import {
 
 /** The headings the catalog and the sidebar file components under. Every part
  *  files by what it actually does rather than sitting in one long list, and
- *  both views label by family alone. Alphabetical, like the components inside
- *  them, and this order is the order the sidebar renders. */
+ *  both views label by family alone. Ordered by flow rather than by name: the
+ *  small parts you touch or read come first, then the ones that hold other
+ *  parts, then Blocks — app-level pieces built from the rest, each used
+ *  once per app. Components inside a family stay alphabetical, and this order
+ *  is the order the sidebar renders. */
 export const FAMILIES = [
-  'Buttons',
-  'Choices',
-  'Glyphs',
-  'Groups',
+  'Controls',
+  'Inputs',
+  'Display',
+  'Collections',
   'Layout',
-  'Monitors',
-  'Structures',
   'Surfaces',
-  'Values',
+  'Blocks',
 ] as const;
 export type Family = (typeof FAMILIES)[number];
 
@@ -92,6 +97,25 @@ export interface DocPage {
 
 export const pages: DocPage[] = [
   {
+    slug: 'command-palette',
+    name: 'Command Palette',
+    family: 'Blocks',
+    summary: 'The \u2318K sheet: a search field over every command the app has, narrowing as you type and run with Enter. It hangs near the top of the window over a scrim and keeps the focus in its field \u2014 the arrows walk the results without leaving it. Matching is loose, letters in order, with unbroken runs and word starts ranked first and the matched letters drawn bold. Commands file under group headings, and keywords find one by words its label doesn\u2019t use. Opening it is the app\u2019s job: listen for \u2318K and flip open.',
+    Example: CommandPaletteExample,
+    props: [
+      { name: 'open', type: 'boolean', required: true, description: 'Whether the palette is up (fully controlled). Each opening starts with an empty query and the top command lit.' },
+      { name: 'onClose', type: '() => void', required: true, description: 'Called when it asks to close \u2014 Escape, a press on the scrim, or a command being run. Focus goes back to where it came from.' },
+      { name: 'commands', type: 'Command[]', required: true, description: 'Everything it can run, as { id, label, group, icon, shortcut, keywords, disabled }, in the order to list them when nothing is typed. Headings appear in the order their groups first do; ungrouped commands come first.' },
+      { name: 'onSelect', type: '(id: string) => void', required: true, description: 'Called with the run command\u2019s id, by Enter or a click. The palette closes itself after.' },
+      { name: 'placeholder', type: 'string', default: "'Type a command\u2026'", description: 'Placeholder in the search field.' },
+      { name: 'emptyLabel', type: 'ReactNode', default: "'No matching commands'", description: 'What the list says when nothing matches.' },
+      { name: 'label', type: 'string', default: "'Command palette'", description: 'Accessible name for the dialog, its field and its list.' },
+      { name: 'contained', type: 'boolean', default: 'false', description: 'Fills the nearest positioned ancestor instead of the window, so the palette opens inside a frame without covering the page.' },
+      { name: 'className', type: 'string', description: 'Extra class names on the sheet.' },
+      { name: 'ref', type: 'Ref<HTMLDivElement>', description: 'Forwarded to the sheet, the `role="dialog"` element. Null while closed.' },
+    ],
+  },
+  {
     slug: 'dock-panel',
     name: 'Dock Panel',
     family: 'Surfaces',
@@ -116,7 +140,7 @@ export const pages: DocPage[] = [
   {
     slug: 'gauge',
     name: 'Gauge',
-    family: 'Monitors',
+    family: 'Display',
     summary: 'A read-only 270° dial with a rounded fill, a tabular readout, and a caption. The range and the displayed number are independent, so 3.4-out-of-10 reads "3.4" on a 34%-full arc.',
     Example: GaugeExample,
     props: [
@@ -132,7 +156,7 @@ export const pages: DocPage[] = [
   {
     slug: 'gauge-row',
     name: 'Gauge Row',
-    family: 'Groups',
+    family: 'Layout',
     summary: 'The strip a set of Gauge dials sits in — spaced evenly across the plate and hung from a common top edge so their captions line up.',
     Example: GaugeRowExample,
     props: [
@@ -144,7 +168,7 @@ export const pages: DocPage[] = [
   {
     slug: 'icon',
     name: 'Icon',
-    family: 'Glyphs',
+    family: 'Display',
     summary: "A glyph from the kit's own set, by name \u2014 the transport, tool and housekeeping marks a control panel keeps reaching for. Drawn solid so they read at 16px and inked in currentColor so a button's tier repaints them. One component and a string rather than an import per icon.",
     Example: IconExample,
     props: [
@@ -159,7 +183,7 @@ export const pages: DocPage[] = [
   {
     slug: 'icon-button',
     name: 'Icon Button',
-    family: 'Buttons',
+    family: 'Controls',
     summary: 'A round icon button on a panel-plate ground. Supply your own icon; the accent paints the primary action of a cluster, or — as a toggle — the on state.',
     Example: IconButtonExample,
     props: [
@@ -179,7 +203,7 @@ export const pages: DocPage[] = [
   {
     slug: 'list',
     name: 'List',
-    family: 'Structures',
+    family: 'Collections',
     summary: 'A stack of capsule rows — a leading icon, a label, and a mono readout pinned right. Turn on reorderable and each row grows a grip: drag it, or focus it and use the arrow keys.',
     Example: ListExample,
     props: [
@@ -194,11 +218,11 @@ export const pages: DocPage[] = [
   {
     slug: 'menu',
     name: 'Menu',
-    /* A closed set of peer commands, so it files with `Platter` rather than with
-       the surface it floats on. `Popover` is the surface of the pair: it hosts
+    /* A list of commands, so it files with `List`, `Table` and `Tree` rather
+       than with the surface it floats on. `Popover` is the surface of the pair: it hosts
        content of yours, and a menu hosts nothing — it takes items and renders
        them. */
-    family: 'Groups',
+    family: 'Collections',
     summary: "A Popover holding commands \u2014 the context menu, and the menu a \u22ef button opens. Capsule rows on a floating sheet, with an optional tick column, mono keystroke hints and the ARIA menu keyboard over them. It brings the surface's whole job with it: anchored to an element or to the point a right-click named, flipped and shifted to stay on screen, and dismissed by Escape, by Tab, or by a press outside it.",
     Example: MenuExample,
     Guide: MenuGuide,
@@ -221,7 +245,7 @@ export const pages: DocPage[] = [
     name: 'Panel',
     family: 'Surfaces',
     summary: 'A static control-panel plate: the grey surface with an optional header bar and a padded body. Use it to group controls anywhere. Optionally folds its body away while keeping the plate width.',
-    Example: DockPanelExample,
+    Example: PanelExample,
     props: [
       { name: 'children', type: 'ReactNode', required: true, description: 'The panel body content.' },
       { name: 'title', type: 'ReactNode', description: 'Optional header bar. A string renders bold; pass a node for custom markup.' },
@@ -238,7 +262,7 @@ export const pages: DocPage[] = [
   {
     slug: 'platter',
     name: 'Platter',
-    family: 'Groups',
+    family: 'Layout',
     summary: 'A capsule tray holding a row or column of icon and text buttons, on the same quiet ground a standalone button sits on; a lit segment paints the accent. Two modes share the shape: multi for independent actions and toggles, single for one choice out of several.',
     Example: PlatterExample,
     props: [
@@ -274,7 +298,7 @@ export const pages: DocPage[] = [
   {
     slug: 'progress-bar',
     name: 'Progress Bar',
-    family: 'Monitors',
+    family: 'Display',
     summary: 'A recessed capsule with a rounded fill, for load progress at a glance. Once the fill reaches the end it turns to running candy stripes, so a finished load reads as wrapping up rather than stalled at 100%. Omit value for an indeterminate bar.',
     Example: ProgressBarExample,
     props: [
@@ -289,7 +313,7 @@ export const pages: DocPage[] = [
   {
     slug: 'radio-group',
     name: 'Radio Group',
-    family: 'Choices',
+    family: 'Controls',
     summary: 'A row of dot-and-label choices over real radio inputs, so arrow-key roving and form semantics come from the platform. Reach for it over a Select when the options are few and short.',
     Example: RadioGroupExample,
     props: [
@@ -306,7 +330,7 @@ export const pages: DocPage[] = [
   {
     slug: 'readout',
     name: 'Readout',
-    family: 'Monitors',
+    family: 'Display',
     summary: 'A capsule that states a value and nothing else \u2014 no handler, no disabled state, nothing to touch. It hugs its content, and rests just off the plate rather than in a track, because a recessed track is the language of controls you aim at.',
     Example: ReadoutExample,
     props: [
@@ -335,7 +359,7 @@ export const pages: DocPage[] = [
   {
     slug: 'select',
     name: 'Select',
-    family: 'Choices',
+    family: 'Controls',
     summary: 'A track capsule showing the current choice, which opens the choices as a Menu hung off it \u2014 the current one ticked, the way a platform popup button lists them. Drawn by the kit rather than the platform, so the list takes the theme too; choosing gets the menu\u2019s confirming blink before onChange fires.',
     Example: SelectExample,
     props: [
@@ -351,7 +375,7 @@ export const pages: DocPage[] = [
   {
     slug: 'slider',
     name: 'Slider',
-    family: 'Values',
+    family: 'Inputs',
     summary: 'Label + value + capsule track in one object. Drag sideways to nudge the value (Shift for fine), click or press Enter to type one, arrows to step. Set mode="absolute" for a seek bar that jumps to the pointer.',
     Example: SliderExample,
     props: [
@@ -369,7 +393,7 @@ export const pages: DocPage[] = [
   {
     slug: 'splash-screen',
     name: 'Splash Screen',
-    family: 'Surfaces',
+    family: 'Blocks',
     summary: 'The banner an app shows while it starts: a borderless card mid-window, artwork edge to edge, the app\u2019s mark, name and version in a corner and a line of loading status at the foot. Not a dialog, but it catches the pointer so the half-loaded app behind can\u2019t be used. Set open to false and it fades out before it unmounts; pass actions and it becomes a landing page that waits for a choice.',
     Example: SplashScreenExample,
     props: [
@@ -378,8 +402,7 @@ export const pages: DocPage[] = [
       { name: 'logo', type: 'ReactNode', description: 'A mark beside the title \u2014 an <img> or inline SVG, capped at 48px.' },
       { name: 'version', type: 'ReactNode', description: 'A small mono line under the title, usually the version.' },
       { name: 'status', type: 'ReactNode', description: 'What is loading right now, along the foot. Announced politely as it changes.' },
-      { name: 'progress', type: 'number', description: 'Load progress, 0\u20131, as a hairline along the bottom edge. Omit for no line \u2014 status text alone.' },
-      { name: 'progressStyle', type: "'line' | 'bar'", default: "'line'", description: 'How progress is drawn: line is the hairline along the bottom edge, bar a ProgressBar under the status that candy-stripes once full.' },
+      { name: 'progress', type: 'number', description: 'Load progress, 0\u20131, as a ProgressBar under the status that candy-stripes once full. Omit for no bar \u2014 status text alone.' },
       { name: 'actions', type: 'SplashAction[]', description: 'Turns the splash into a landing page: once set, the status and progress give way to a row of cards (label, description, icon, onClick, disabled) that fade in, and the banner stays up until open goes false. Leave unset while loading.' },
       { name: 'fullscreen', type: 'boolean', default: 'false', description: 'Fills the window edge to edge instead of floating as a card \u2014 no gutter, corners or shadow; the cards keep a readable width in the middle.' },
       { name: 'contained', type: 'boolean', default: 'false', description: 'Fills the nearest positioned ancestor instead of the window, so the splash plays inside a frame without covering the page.' },
@@ -393,7 +416,7 @@ export const pages: DocPage[] = [
   {
     slug: 'stepper',
     name: 'Stepper',
-    family: 'Values',
+    family: 'Inputs',
     summary: 'A recessed capsule holding −/+ buttons around a tabular readout. For values that move in discrete increments; the buttons disable at the bounds.',
     Example: StepperExample,
     props: [
@@ -412,7 +435,7 @@ export const pages: DocPage[] = [
   {
     slug: 'table',
     name: 'Table',
-    family: 'Structures',
+    family: 'Collections',
     summary: "List's capsule rows are arranged by column, ordering rows by field rather than sequence or depth. A row is a plain record, and numeric columns automatically adopt a mono, tabular-figure format.",
     Example: TableExample,
     props: [
@@ -445,7 +468,7 @@ export const pages: DocPage[] = [
   {
     slug: 'text-button',
     name: 'Text Button',
-    family: 'Buttons',
+    family: 'Controls',
     summary: "IconButton's text-label sibling: a capsule that hugs its label on a panel-plate ground, with an optional leading icon. It takes the same two modes — an action whose accent marks it primary, or a toggle whose accent is a state.",
     Example: TextButtonExample,
     props: [
@@ -466,7 +489,7 @@ export const pages: DocPage[] = [
   {
     slug: 'text-field',
     name: 'Text Field',
-    family: 'Values',
+    family: 'Inputs',
     summary: 'A track capsule for free-form entry, set in the mono face so typed identifiers line up with the numeric readouts around them.',
     Example: TextFieldExample,
     props: [
@@ -481,9 +504,27 @@ export const pages: DocPage[] = [
     ],
   },
   {
+    slug: 'timeline-dock',
+    name: 'Timeline Dock',
+    family: 'Blocks',
+    summary: 'A keyframe timeline on a full-width plate: transport, a seeker with a draggable work area, one merged lane per group with its keyed channels folded under it, and a graph editor for the curves between keys. A grip on its top edge sizes it, and it folds down to the transport bar with a scrubber. It edits a timeline made by createTimeline, and KeyRow gives an inspector control the matching keyframe gutter.',
+    Example: TimelineExample,
+    Guide: TimelineGuide,
+    props: [
+      { name: 'timeline', type: 'TimelineController<P>', required: true, description: 'The timeline to show and edit, from createTimeline: its clock, keys, mutes, locks and undo history.' },
+      { name: 'groups', type: 'TimelineGroup<P>[]', required: true, description: 'The rows, top to bottom, as { id, name, props }. Each is one merged lane; its twisty opens a lane per keyed channel. The graph shows one group’s channels at a time.' },
+      { name: 'tools', type: 'ReactNode', description: 'Extra buttons for the bar, after Graph. They fold into the ⋯ sheet first when the bar runs out of room.' },
+      { name: 'collapsed', type: 'boolean', description: 'Folded to the transport bar (controlled). Pair with onCollapsedChange; omit to use defaultCollapsed.' },
+      { name: 'defaultCollapsed', type: 'boolean', default: 'true', description: 'Start folded (uncontrolled).' },
+      { name: 'onCollapsedChange', type: '(collapsed: boolean) => void', description: 'Called with the next state when the fold button is pressed.' },
+      { name: 'className', type: 'string', description: 'Extra class names on the dock, the `.pp-timeline` plate.' },
+      { name: 'style', type: 'CSSProperties', description: 'Inline styles merged onto the dock.' },
+    ],
+  },
+  {
     slug: 'toolbar',
     name: 'Toolbar',
-    family: 'Surfaces',
+    family: 'Layout',
     summary: 'Lays a row of controls out the way Panel stacks a column, but paints nothing: no ground, no edge, no shadow. Platters and Readouts float on whatever is behind, so it goes anywhere \u2014 on the stage or inside a Panel \u2014 without stacking one surface on an identical one; its contents take their character from where you put it. Set overflow and whatever runs out of room folds into a \u22ef that opens as a sheet.',
     Example: ToolbarExample,
     props: [
@@ -501,7 +542,7 @@ export const pages: DocPage[] = [
   {
     slug: 'toggle',
     name: 'Toggle',
-    family: 'Choices',
+    family: 'Controls',
     summary: 'A capsule on/off switch, optionally paired with a bold label and a hint line. The whole row is the click target.',
     Example: ToggleExample,
     props: [
@@ -516,7 +557,7 @@ export const pages: DocPage[] = [
   {
     slug: 'tree',
     name: 'Tree',
-    family: 'Structures',
+    family: 'Collections',
     summary: "List's rows arranged by depth — a scene outliner, with a chevron on any node that has children. Dragging a node works in two axes: up and down picks the gap to land in, left and right picks the depth at that gap.",
     Example: TreeExample,
     props: [
@@ -535,7 +576,7 @@ export const pages: DocPage[] = [
   {
     slug: 'vector',
     name: 'Vector',
-    family: 'Values',
+    family: 'Inputs',
     summary: 'A segmented capsule with 2, 3, or 4 numeric fields. Drag a field vertically to scrub or type a value; color mode paints each field with its live rgb.',
     Example: VectorExample,
     props: [

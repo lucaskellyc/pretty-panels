@@ -1,7 +1,7 @@
 import type { FontProject, Point, StrokePath } from './font/model';
 import { shapedGlyph } from './font/stretch';
 import { canvasScene, type CanvasSettings, type SceneLetter } from './Canvas';
-import { frameAt } from './timeline/timecode';
+import { frameAt } from '../../src';
 
 /**
  * The canvas as a Lottie (Bodymovin JSON) animation, sampled frame by frame.

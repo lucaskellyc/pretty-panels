@@ -4,6 +4,9 @@ import './styles/index.css';
 
 // Exports are alphabetical by component name.
 
+export { CommandPalette } from './components/CommandPalette';
+export type { Command, CommandPaletteProps } from './components/CommandPalette';
+
 export { DockPanel } from './components/DockPanel';
 export type { DockPanelProps } from './components/DockPanel';
 
@@ -100,3 +103,22 @@ export type { TreeProps, TreeNode, TreeMove } from './components/Tree';
 
 export { Vector } from './components/Vector';
 export type { VectorProps } from './components/Vector';
+
+export { TimelineDock } from './timeline/Timeline';
+export type { TimelineDockProps } from './timeline/Timeline';
+export { KeyRow } from './timeline/KeyRow';
+export type { KeyRowProps } from './timeline/KeyRow';
+export { createTimeline } from './timeline/controller';
+export type {
+  AnimState,
+  TimelineBase,
+  TimelineController,
+  TimelineGroup,
+  TimelineOptions,
+  TransportState,
+  WorkRange,
+} from './timeline/controller';
+export { CURVE_OF, OVERSHOOT_OF, sampleCurve, sampleTrack } from './timeline/anim';
+export type { AnimDoc, Curve, Easing, Keyframe, Overshoot } from './timeline/anim';
+export { frameAt, frameCount, snapToFrame, timecode } from './timeline/timecode';
+
