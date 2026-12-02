@@ -2,7 +2,8 @@ import { DockPanel, Icon, type IconName } from '../../src';
 import type { FontProject } from './font/model';
 import { codepointLabel } from './font/model';
 import { Inspector } from './Inspector';
-import type { KeyContext } from './timeline/KeyGutter';
+import type { TimelineController } from '../../src';
+import type { AnimProp } from './timeline/channels';
 import type { EditMessage } from './types';
 
 /** The docked column's width, which framing keeps the sheet clear of. */
@@ -61,7 +62,7 @@ export function Dock({
   sheet: boolean;
   /** The project at the playhead. */
   project: FontProject;
-  keys: KeyContext;
+  keys: TimelineController<AnimProp>;
   char: string | null;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;

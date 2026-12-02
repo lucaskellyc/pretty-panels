@@ -31,3 +31,6 @@ export function createStore<T extends object>(initial: T) {
       useSyncExternalStore(subscribe, () => pick(state), () => pick(state)),
   };
 }
+
+/** What `createStore` returns: `get`, `set`, `subscribe`, and the two hooks. */
+export type Store<T extends object> = ReturnType<typeof createStore<T>>;

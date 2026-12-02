@@ -2,7 +2,7 @@ import { BufferTarget, CanvasSource, getFirstEncodableVideoCodec, Mp4OutputForma
 import { canvasScene, type CanvasSettings } from './Canvas';
 import { strokePathData, type FontProject, type GlyphData } from './font/model';
 import { shapedGlyph } from './font/stretch';
-import { frameCount } from './timeline/timecode';
+import { frameCount } from '../../src';
 
 /**
  * The canvas as an .mp4: every frame of the work area painted onto an

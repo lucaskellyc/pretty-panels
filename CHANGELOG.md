@@ -9,6 +9,69 @@ well as features, so read the **Changed** notes before bumping a minor.
 
 ## [Unreleased]
 
+### Added
+
+- **`CommandPalette`.** The ⌘K sheet: a search field over every command the
+  app has, hung near the top of the window over a scrim. It narrows as you
+  type, with loose matching (letters in order; unbroken runs and word starts
+  rank first) and the matched letters drawn bold. Commands file under `group`
+  headings, carry an `icon` and a `shortcut` hint, and `keywords` find one by
+  words its label doesn't use. Focus stays in the field (the ARIA combobox
+  pattern): ↑ / ↓ walk the results, Enter runs, Escape or the scrim closes,
+  and focus goes back where it came from. Controlled (`open` / `onClose` /
+  `onSelect`); `contained` fills a positioned ancestor instead of the window.
+  Binding ⌘K is the app's job. Also exported: the `Command` type. Its styles
+  ship in `styles.css`, under `pp-palette-*`.
+
+- **`TimelineDock`, `KeyRow` and `createTimeline`.** Pillotalk Studio's
+  keyframe timeline, moved into the kit. `createTimeline<P>()` makes the
+  engine — a wall-clock playhead snapped to the frame grid, a work area to
+  loop, keyframe tracks over channels you name, mute and lock per group, and
+  coalescing undo — with your document's static values bound in through
+  `bind({ get, set })`. `TimelineDock` draws it as a full-width plate:
+  transport, a zoomable seeker with a draggable work area, one merged lane
+  per group with its keyed channels under a twisty, keys that drag to
+  retime, a graph editor for the curves between keys (with anticipate /
+  overshoot presets), a resize grip, and a fold down to the transport bar
+  with a scrubber. Controlled (`collapsed` / `onCollapsedChange`) or not.
+  `KeyRow` wraps an inspector control in the matching gutter: a circle to
+  animate the setting and a diamond to key the frame under the playhead.
+  Also exported: `sampleTrack`, `sampleCurve`, `CURVE_OF`, `OVERSHOOT_OF`,
+  the frame helpers (`frameAt`, `frameCount`, `snapToFrame`, `timecode`)
+  and the model's types. Its styles ship in `styles.css`, under `pp-tl-*`,
+  `pp-timeline` and `pp-key-*`.
+
+- **Plus Jakarta Sans**, vendored like Plex and JetBrains Mono (400, 500 and
+  700; latin and latin-ext; OFL, licence beside the woff2s) and exposed as
+  `--font-splash`.
+
+### Changed
+
+- **`SplashScreen`'s title sets in Plus Jakarta Sans.** Smaller text —
+  version, status, actions, credits — stays on the body sans; the version line
+  leaves the mono for it, with tabular figures.
+- **`SplashScreen` drops `progressStyle`.** Progress is always the
+  `ProgressBar` under the status, candy-striping once full; the hairline along
+  the banner's bottom edge (`'line'`, the old default) and its
+  `.pp-splash-progress` styles are gone. Remove `progressStyle` from call sites.
+
+### Docs site
+
+- The Panel page has an example of its own — a plain plate beside a
+  collapsible one — instead of borrowing Dock Panel's.
+- A Command Palette page, whose example binds ⌘K and runs a motion app's
+  commands inside a framed stage.
+- A Timeline Dock page, whose example keys a dot from a docked inspector.
+- Pillotalk Studio runs on the kit's timeline; its plate theme now lights the
+  dock's rim too.
+- **Seven families instead of nine.** Controls, Inputs, Display, Collections,
+  Layout, Surfaces and Blocks, in that order, so the catalog sits as an
+  even grid. Buttons and Choices merge into Controls, Glyphs and Monitors
+  into Display; Values is renamed Inputs and Structures Collections; Groups
+  splits, Menu going to Collections and Gauge Row and Platter to Layout (as
+  does Toolbar). Timeline Dock and Splash Screen leave Surfaces for
+  Blocks: app-level pieces built from the rest, each used once per app.
+
 ## [0.4.3-beta] — 2026-11-30
 
 The first beta: the API has settled enough to build on, and changes from here

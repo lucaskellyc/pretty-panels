@@ -61,6 +61,8 @@
      (home + component docs). It's a cap — content always shrinks to fit a
      narrower viewport. */
   --doc-content-w: 720px;
+  /* The home page's column: wider, since it holds cards rather than text. */
+  --doc-home-w: 1080px;
 
   /* The rail's width, fixed rather than content-sized. The active link is
      600-weight, so letting the track size to its contents made the whole rail
@@ -203,19 +205,19 @@ body {
   }
 }
 
-.docs a {
+a {
   text-decoration: none;
   color: inherit;
 }
 /* One focus ring for every keyboard-reachable thing in the chrome. */
-.docs a:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--doc-accent);
   outline-offset: 2px;
   border-radius: var(--doc-radius-sm);
 }
 /* ...except the nav pills, which already have a shape of their own — the shared
    radius above would square off their fill for as long as they held focus. */
-.docs .nav-link:focus-visible {
+.nav-link:focus-visible {
   border-radius: var(--doc-radius-pill);
 }
 
@@ -230,29 +232,10 @@ body {
 }
 
 /* ---- Shell layout ----
-   The document never scrolls: the shell is exactly one screen tall and the
-   content column is the scroller. That way a rubber-band overscroll on macOS
-   bounces the content alone, and the sidebar stays where it is instead of
-   being dragged along with the whole page. */
-html {
-  /* The root has nothing to scroll, but Safari still bounces it — and a
-     scroll that runs off the end of the content would chain to it. */
-  overscroll-behavior: none;
-}
-.docs {
-  display: grid;
-  /* The rail's track sizes to the floating card rather than to a fixed number,
-     so a longer component name widens the card instead of overflowing it. */
-  grid-template-columns: auto 1fr;
-  /* One row, held to the shell's height. Left as an auto row it grows to the
-     content's height and the document scrolls after all. */
-  grid-template-rows: minmax(0, 1fr);
-  height: 100vh;
-  height: 100dvh;
-}
-/* Home page: no sidebar, so the content spans the full width. */
-.docs.is-home {
-  grid-template-columns: 1fr;
+   No viewport-sized wrapper: the document scrolls, the sidebar is fixed to the
+   left edge, and a page beside it steps over by its width. */
+.sidebar ~ .content {
+  margin-left: var(--doc-sidebar-w);
 }
 
 /* ---- Sidebar ----
@@ -261,9 +244,9 @@ html {
    take the same card off-canvas as a drawer (see the media query) — only how
    it's positioned changes, never how it looks. */
 .sidebar {
-  position: sticky;
+  position: fixed;
   top: 0;
-  align-self: start;
+  left: 0;
   height: 100vh;
   height: 100dvh;
   width: var(--doc-sidebar-w);
@@ -329,16 +312,21 @@ html {
 }
 /* Detached: the wordmark on a pill of its own, off the sidebar card — above
    it on wide screens, floating beside the drawer toggle on narrow ones. The
-   pill is the cards' surface, so the page scrolling under it doesn't show
-   through. */
+   pill and the toggle wear the sidebar card's own frosted fill and hairline,
+   so all three read as one set. */
+.brand.is-pill,
+.docs-menu-btn {
+  background: color-mix(in srgb, var(--doc-surface) 78%, transparent);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--doc-border-quiet);
+}
 .brand.is-pill {
   flex: none;
   box-sizing: border-box;
   height: 44px;
   /* The pair stays on one baseline; the top pad centres the name's line box
-     (about 30px) in the pill. */
-  padding: 7px var(--space-4) 0;
-  background: var(--doc-surface);
+     (about 30px) in the pill, less the border. */
+  padding: 6px var(--space-4) 0;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
   transition: background 120ms ease, transform 120ms ease;
@@ -440,8 +428,8 @@ html {
 /* ---- Drawer toggle (narrow only). A circle floating over the page's
    top-left corner on the side the drawer slides in from, with the detached
    wordmark (.brand.is-pill) beside it as the link home; above the scrim (40)
-   and the drawer (50) so the toggle can close what it opened. No shadow: they
-   sit flat on the page. `--fab-clear` is how far down they reach, so the page
+   and the drawer (50) so the toggle can close what it opened. They sit flat
+   on the page until it scrolls beneath them (see fab-lift). `--fab-clear` is how far down they reach, so the page
    and the drawer's card can each start below them. ---- */
 .docs-menu-fab {
   display: none; /* -> flex on narrow */
@@ -458,6 +446,22 @@ html {
 .docs-menu-fab .brand {
   margin: 0;
 }
+/* Flat at the top of the page; once content scrolls up under them they lift
+   on the cards' shadow, eased in over the first 24px of scroll. Driven by the
+   document's own scroll, so it needs no listener. Gated, because without
+   scroll timelines the 0s animation would fill straight to its end and the
+   pair would be lifted at the top of the page too. */
+@supports (animation-timeline: scroll()) {
+  .docs-menu-fab > * {
+    animation: fab-lift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 24px;
+  }
+}
+@keyframes fab-lift {
+  from { box-shadow: 0 0 0 transparent; }
+  to { box-shadow: var(--doc-shadow-panel); }
+}
 /* The wordmark pill's surface and motion, as a circle. */
 .docs-menu-btn {
   flex: none;
@@ -466,9 +470,7 @@ html {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: none;
   border-radius: 50%;
-  background: var(--doc-surface);
   color: var(--doc-heading);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -489,25 +491,11 @@ html {
 
 /* ---- Content ---- */
 .content {
-  /* min-width: 0 lets the 1fr grid track shrink below its content's intrinsic
-     width. Without it a wide child (prop block, code block, example panel)
-     forces the column past the viewport, so the readable width would drift with
-     the page's content. This keeps it stable and always within the viewport. */
-  min-width: 0;
   /* As variables so a full-bleed child (the home hero) can cancel them
      exactly with negative margins, at every breakpoint. */
   --pad-top: 64px;
   --pad-x: 56px;
   padding: var(--pad-top) var(--pad-x) 112px;
-  /* The page's scroller (see the shell note): it fills the shell's height and
-     scrolls inside it. */
-  height: 100%;
-  overflow-y: auto;
-}
-/* Focusable only so keyboard scrolling has somewhere to land (see App) — it is
-   not a control, so it shows no ring. */
-.content:focus {
-  outline: none;
 }
 .doc {
   max-width: var(--doc-content-w);
@@ -690,8 +678,9 @@ html {
    narrow for one row (a phone), the buttons wrap; the radius is half a
    single row's height (a button, the capsule's padding and its border), so
    one row is still a pill and two are a plate with corners concentric with
-   the buttons'. */
-.doc-button-capsule {
+   the buttons'. Scoped like plates.css's `.plate-theme .plate-capsule`, or
+   that rule's pill radius outranks this one and a wrapped capsule balloons. */
+.plate-theme .plate-capsule.doc-button-capsule {
   width: fit-content;
   max-width: 100%;
   flex-wrap: wrap;
@@ -701,6 +690,13 @@ html {
 
 /* The splash example's stage: a framed window the contained splash fills, so
    it plays in place rather than over the page. */
+/* The Panel example's two plates, side by side and wrapping when narrow. */
+.doc-panel-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
 .doc-splash-stage {
   position: relative;
   height: 460px;
@@ -808,8 +804,8 @@ html {
 }
 .prop {
   /* Anchors the visually hidden "required" word. Without it that span is
-     placed against the page itself, outside the content scroller, and makes
-     the document taller than the screen. */
+     placed against the page itself and lands outside the prop it belongs
+     to. */
   position: relative;
   padding: 16px 0;
   color: var(--doc-quiet);
@@ -1118,10 +1114,11 @@ html {
    here; everything below stays quiet.
    ============================================================ */
 
-/* Home shares the same readable width as the component pages — all but the
-   hero, which runs full-bleed. */
+/* Home runs wider than the component pages' reading column — it's a catalog
+   of cards, not prose, so the extra width holds more of it per row instead of
+   leaving empty margins. All but the hero, which runs full-bleed. */
 .home > :not(.hero-poster) {
-  max-width: var(--doc-content-w);
+  max-width: var(--doc-home-w);
   margin-inline: auto;
 }
 /* Its own snapshot, so a jump to or from a component page can fade the home
@@ -1235,6 +1232,45 @@ html {
   text-align: center;
   color: var(--doc-heading);
 }
+/* The wordmark and release on a frosted pill over the headline — the
+   sidebar's brand pill, a size up. */
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 7px 8px 7px 16px;
+  border-radius: var(--doc-radius-pill);
+  background: color-mix(in srgb, var(--doc-surface) 78%, transparent);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--doc-border-quiet);
+}
+.hero-eyebrow .brand-name {
+  font-size: 17px;
+}
+.hero-eyebrow-version {
+  padding: 3px 8px;
+  border-radius: var(--doc-radius-pill);
+  background: var(--doc-accent-dim);
+  font-family: var(--doc-font-mono);
+  font-size: 11px;
+  color: var(--doc-accent);
+}
+
+/* With the bench hidden the tagline is the hero itself: a large headline. */
+.hero-tagline.is-headline {
+  max-width: 16ch;
+  margin-top: 28px;
+  font-size: clamp(36px, 6vw, 60px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.hero-tagline.is-headline + .hero-sub {
+  margin-top: 20px;
+  font-size: 17px;
+}
 .hero-sub {
   max-width: 40ch;
   margin: 10px 0 0;
@@ -1246,7 +1282,7 @@ html {
 
 /* ---- Install line (the poster's foot) ----
    The component pages' copyable import capsule, holding the install command,
-   with the repo link and the version beside it. Wraps under it on a phone. */
+   with the version beside it. Wraps under it on a phone. */
 .hero-install {
   display: flex;
   flex-wrap: wrap;
@@ -1254,34 +1290,6 @@ html {
   justify-content: center;
   gap: 10px 12px;
   margin-top: 26px;
-}
-/* A pill of the capsule's height (its 34px button plus 4px each side), on
-   the cards' surface rather than the capsule's recess: it's a way out, not a
-   snippet. */
-.hero-github {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 16px;
-  border-radius: var(--doc-radius-pill);
-  background: var(--doc-surface);
-  color: var(--doc-text);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: background 120ms ease, transform 120ms ease;
-}
-.hero-github svg {
-  display: block;
-}
-@media (hover: hover) {
-  .hero-github:hover {
-    background: var(--doc-grad-light);
-  }
-}
-.hero-github:active {
-  transform: scale(0.97);
 }
 .hero-version {
   font-family: var(--doc-font-mono);
@@ -1355,10 +1363,364 @@ html {
   grid-template-columns: 1fr;
 }
 
-/* Experiments: a second, shorter run of cells under the catalog, set off by
-   space alone — about what the rule and its margins used to take. */
+/* Blocks: the app-level pieces, over the catalog as thumbnails — each a
+   simplified drawing of what it puts on screen, captioned with its name. */
+.blocks {
+  margin-top: 20px;
+  /* The heading lines up with the count below it (.catalog-bar's inset). */
+  padding: 0 13px 0 13px;
+}
+/* The same wavy rule as the one over Blocks, setting them off from the
+   catalog below. */
+.blocks-wave {
+  margin-top: 24px;
+}
+.blocks-title {
+  display: block;
+  margin: 0 0 12px;
+  padding-left: 2px;
+}
+/* Fixed-size cards, wrapping as the column narrows — the thumbnails' drawing
+   is tuned at this size, so they never stretch. */
+.blocks-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 220px);
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.block-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--doc-heading);
+  text-decoration: none;
+}
+/* Each card brings its own `--thumb-hue` (set inline), and its frame and
+   drawing are all shades of that one hue: a pale ground, a paler plate, then
+   soft, mid and strong marks and a deep ink. */
+.block-card {
+  --thumb-grad-light: hsl(var(--thumb-hue) 80% 96%);
+  --thumb-grad-dark: hsl(var(--thumb-hue) 60% 88%);
+  --thumb-border: hsl(var(--thumb-hue) 50% 72%);
+  --thumb-plate: hsl(var(--thumb-hue) 90% 99%);
+  --thumb-soft: hsl(var(--thumb-hue) 45% 85%);
+  --thumb-mid: hsl(var(--thumb-hue) 35% 66%);
+  --thumb-strong: hsl(var(--thumb-hue) 65% 48%);
+  --thumb-ink: hsl(var(--thumb-hue) 55% 20%);
+  --thumb-shadow: 0 8px 22px -6px hsl(var(--thumb-hue) 45% 22% / 0.3);
+}
+@media (prefers-color-scheme: dark) {
+  .block-card {
+    --thumb-grad-light: hsl(var(--thumb-hue) 30% 24%);
+    --thumb-grad-dark: hsl(var(--thumb-hue) 30% 17%);
+    --thumb-border: hsl(var(--thumb-hue) 26% 36%);
+    --thumb-plate: hsl(var(--thumb-hue) 26% 30%);
+    --thumb-soft: hsl(var(--thumb-hue) 22% 40%);
+    --thumb-mid: hsl(var(--thumb-hue) 26% 56%);
+    --thumb-strong: hsl(var(--thumb-hue) 70% 66%);
+    --thumb-ink: hsl(var(--thumb-hue) 60% 88%);
+    --thumb-shadow: 0 10px 26px -6px hsl(var(--thumb-hue) 55% 3% / 0.6);
+  }
+}
+.block-name {
+  padding-left: 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* The frame: a little window in the card's hue, raised like the cards
+   below. Everything drawn inside is placed in % of it, so it scales with the
+   column. */
+.thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 2px solid var(--thumb-border);
+  border-radius: var(--doc-radius-md);
+  background: linear-gradient(to bottom, var(--thumb-grad-light), var(--thumb-grad-dark));
+  box-shadow: var(--thumb-shadow);
+  transition: transform 180ms var(--ease-out), border-color 120ms ease;
+}
+.block-card:hover .thumb {
+  border-color: var(--thumb-ink);
+}
+.block-card:active .thumb {
+  transform: scale(0.98);
+}
+.block-card:focus-visible {
+  outline: none;
+}
+.block-card:focus-visible .thumb {
+  outline: 2px solid var(--doc-accent);
+  outline-offset: 2px;
+}
+
+/* Splash Screen: the landing page filling the window — the mark and the name,
+   then the four actions as capsules in a 2×2 grid. */
+.thumb-splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+}
+/* The splash's backdrop: a grid that fades out toward the middle, so the
+   mark and the actions sit on clear ground. */
+.thumb-splash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, var(--thumb-soft) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(to bottom, var(--thumb-soft) 1px, transparent 1px) 0 0 / 14px 14px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 100%);
+  mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 100%);
+}
+.thumb-splash > * {
+  position: relative;
+}
+.thumb-splash-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13%;
+  aspect-ratio: 1;
+  color: var(--thumb-strong);
+  border-radius: 30%;
+  background: var(--thumb-plate);
+  box-shadow: 0 2px 5px -2px hsl(var(--thumb-hue) 40% 15% / 0.35);
+}
+.thumb-splash-mark svg {
+  display: block;
+  width: 64%;
+  height: 64%;
+}
+.thumb-splash-name {
+  font-family: var(--doc-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--thumb-ink);
+}
+.thumb-splash-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  width: 64%;
+}
+/* An action: a capsule with its icon and a label line. */
+.thumb-splash-action {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 14px;
+  padding: 0 5px;
+  border-radius: var(--doc-radius-pill);
+  background: var(--thumb-plate);
+  box-shadow: 0 2px 5px -2px hsl(var(--thumb-hue) 40% 15% / 0.3);
+}
+.thumb-splash-action::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--thumb-strong);
+}
+.thumb-splash-action i {
+  width: 55%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--thumb-mid);
+}
+
+/* Command Palette: the sheet dropped near the top of a dimmed window — the
+   search capsule, a heading, then rows with a glyph, a label and a keystroke,
+   the middle one lit. */
+.thumb-palette {
+  background:
+    linear-gradient(hsl(var(--thumb-hue) 40% 20% / 0.12), hsl(var(--thumb-hue) 40% 20% / 0.12)),
+    linear-gradient(to bottom, var(--thumb-grad-light), var(--thumb-grad-dark));
+}
+.thumb-palette-sheet {
+  position: absolute;
+  inset: 12% 14% auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 11px;
+  background: var(--thumb-plate);
+  box-shadow: var(--thumb-shadow);
+}
+.thumb-palette-field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 16px;
+  padding: 0 7px;
+  margin-bottom: 2px;
+  border-radius: var(--doc-radius-pill);
+  background: var(--thumb-soft);
+}
+.thumb-palette-field i {
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid var(--thumb-mid);
+  border-radius: 50%;
+}
+.thumb-palette-field span {
+  width: 40%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--thumb-mid);
+}
+.thumb-palette-heading {
+  width: 18%;
+  height: 3px;
+  margin: 2px 0 0 7px;
+  border-radius: 2px;
+  background: var(--thumb-mid);
+  opacity: 0.6;
+}
+.thumb-palette-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 14px;
+  padding: 0 7px;
+  border-radius: var(--doc-radius-pill);
+}
+.thumb-palette-row i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--thumb-strong);
+}
+.thumb-palette-row span {
+  width: 42%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--thumb-mid);
+}
+.thumb-palette-row b {
+  margin-left: auto;
+  width: 12%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--thumb-soft);
+}
+.thumb-palette-row:nth-child(4) { background: var(--thumb-strong); }
+.thumb-palette-row:nth-child(4) :is(i, span, b) { background: var(--thumb-plate); }
+.thumb-palette-row:nth-child(4) b { opacity: 0.7; }
+
+/* Timeline Dock: a keyed ball on the stage over the dock plate — transport,
+   ruler and playhead, and a lane of keys per group. */
+.thumb-timeline-dock {
+  position: absolute;
+  inset: auto 5% 7%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 7px 7px;
+  border-radius: 10px;
+  background: var(--thumb-plate);
+  box-shadow: var(--thumb-shadow);
+}
+.thumb-timeline-transport {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.thumb-timeline-transport i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--thumb-soft);
+}
+.thumb-timeline-transport i:nth-child(2) {
+  background: var(--thumb-strong);
+}
+.thumb-timeline-time {
+  margin-left: auto;
+  width: 22%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--thumb-soft);
+}
+.thumb-timeline-ruler {
+  position: relative;
+  height: 5px;
+  margin-left: 18%;
+  background: repeating-linear-gradient(to right, var(--thumb-mid) 0 1px, transparent 1px 8px);
+}
+.thumb-timeline-head {
+  position: absolute;
+  left: 40%;
+  top: 0;
+  width: 1.5px;
+  height: 46px;
+  background: var(--thumb-strong);
+  z-index: 1;
+}
+/* A lane: the group's name on the left, its keys as diamonds on a track. */
+.thumb-timeline-lane {
+  position: relative;
+  height: 7px;
+  margin-left: 18%;
+  border-radius: 4px;
+  background: var(--thumb-soft);
+}
+.thumb-timeline-lane::before {
+  content: '';
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 1px;
+  /* Most of the 18% gutter the lane leaves, in the lane's own %. */
+  width: 17%;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--thumb-mid);
+}
+.thumb-timeline-lane b {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  background: var(--thumb-ink);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* The stage above the dock: the space the dock leaves, with the scene
+   centred in it. */
+.thumb-timeline-scene {
+  position: absolute;
+  inset: 5% 8% auto;
+  width: 84%;
+  height: 37%;
+  overflow: visible;
+}
+.thumb-scene-path {
+  fill: none;
+  stroke: var(--thumb-mid);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  stroke-linecap: round;
+}
+.thumb-scene-ball {
+  fill: var(--thumb-strong);
+}
+
+/* Experiments: a second, shorter run of cells under the catalog, past a
+   wavy rule of its own. The cells' own 15px foot sits above the rule, so it
+   takes a little less above than below. */
+.catalog-wave.is-between {
+  margin-top: 14px;
+}
 .experiments {
-  margin-top: 40px;
+  margin-top: 18px;
   /* The heading lines up with the count above the catalog (.catalog-bar's
      inset). */
   padding: 13px 13px 0;
@@ -1413,7 +1775,9 @@ html {
 }
 /* The way in, and the card's only link: a pill at its end that takes the
    accent under the pointer. */
-.experiment-open {
+/* The catalog's sort button (a kit TextButton) wears the same pill. */
+.experiment-open,
+.catalog-sort {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -1423,12 +1787,14 @@ html {
   border-radius: var(--doc-radius-pill);
   background: var(--doc-surface);
   color: var(--doc-heading);
+  font: inherit;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   transition: background 120ms ease, color 120ms ease, transform 120ms ease;
 }
-.experiment-open svg {
+.experiment-open svg,
+.catalog-sort svg {
   display: block;
 }
 @media (hover: hover) {
@@ -1436,11 +1802,18 @@ html {
     background: var(--doc-accent);
     color: var(--doc-bg);
   }
+  /* Quieter: a control on the page, not a way out of it — the wordmark
+     pill's wash rather than the accent. */
+  .catalog-sort:hover:not(:disabled) {
+    background: var(--doc-grad-light);
+  }
 }
-.experiment-open:active {
+.experiment-open:active,
+.catalog-sort:active {
   transform: scale(0.95);
 }
-.experiment-open:focus-visible {
+.experiment-open:focus-visible,
+.catalog-sort:focus-visible {
   outline: 2px solid var(--doc-accent);
   outline-offset: 2px;
 }
@@ -1472,7 +1845,7 @@ html {
    caption — while the component name stays on --doc-heading, so the tint never
    costs label contrast. The four plate tokens derive from one `--fam-hue` with
    a shared formula, so adding a family is one line: pick a hue. The hues run
-   round the wheel in family order, roughly 36° apart, so neighbours in the
+   round the wheel in family order, roughly 50° apart, so neighbours in the
    catalog are easy to tell apart. A cell or nav group without `data-family`
    (Experiments) keeps the neutral chrome palette. */
 .catalog-cell,
@@ -1482,15 +1855,13 @@ html {
   --fam-border: var(--doc-border);
   --fam-ink: var(--doc-accent);
 }
-[data-family='Buttons']    { --fam-hue: 342; }
-[data-family='Choices']    { --fam-hue: 20; }
-[data-family='Glyphs']     { --fam-hue: 44; }
-[data-family='Groups']     { --fam-hue: 95; }
-[data-family='Layout']     { --fam-hue: 150; }
-[data-family='Monitors']   { --fam-hue: 178; }
-[data-family='Structures'] { --fam-hue: 212; }
-[data-family='Surfaces']   { --fam-hue: 258; }
-[data-family='Values']     { --fam-hue: 300; }
+[data-family='Controls']    { --fam-hue: 342; }
+[data-family='Inputs']      { --fam-hue: 28; }
+[data-family='Display']     { --fam-hue: 80; }
+[data-family='Collections'] { --fam-hue: 150; }
+[data-family='Layout']      { --fam-hue: 190; }
+[data-family='Surfaces']    { --fam-hue: 240; }
+[data-family='Blocks']      { --fam-hue: 290; }
 [data-family] {
   --fam-grad-light: hsl(var(--fam-hue) 70% 96%);
   --fam-grad-dark: hsl(var(--fam-hue) 50% 88%);
@@ -1575,8 +1946,8 @@ html {
 
 /* ---- Narrow screens ---- */
 @media (max-width: 820px) {
-  .docs {
-    grid-template-columns: 1fr;
+  .sidebar ~ .content {
+    margin-left: 0;
   }
   /* The sidebar becomes an off-canvas drawer that slides in over the content;
      the floating menu button opens it and a scrim (or the button) closes it. */
@@ -1597,9 +1968,6 @@ html {
     box-shadow: var(--doc-shadow-panel);
   }
   .sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
     z-index: 50;
     transform: translateX(-100%);
     transition: transform 240ms ease;
@@ -1655,7 +2023,7 @@ html {
 }
 
 /* To/from home the content column changes width in a single frame — the rail
-   takes a ~245px grid track on a component page and none on the home page — so
+   steps the page over by its width on a component page and not at all on the home page — so
    the article has to appear at its new width immediately. The article keeps its
    own snapshot here (it has no counterpart on the other side, so there's nothing
    to morph into, only a fade) and that fade runs the length of the rail's slide.
@@ -1780,3 +2148,28 @@ html.vt-up .sidebar {
   align-items: center;
   gap: 8px;
 }
+
+/* The timeline dock example: a framed window with a stage over the dock, as
+   Pillotalk Studio lays them out — the stage takes what the dock leaves. */
+.doc-timeline-stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 560px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ctl-text) 12%, transparent);
+}
+.doc-timeline-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.doc-timeline-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--ctl-accent);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+

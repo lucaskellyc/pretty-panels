@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 // The SVG-only player, as the design canvas used — the default entry also
 // carries the canvas/html renderers, which this page never asks for.
@@ -154,15 +154,6 @@ export function App() {
     document.title = page ? `${page.name} — PrettyPanels` : 'PrettyPanels';
   }, [page]);
 
-  // The content column is the page's scroller, not the document (see the shell
-  // note in demo.css). With nothing focused, Chrome sends PageDown / Space /
-  // arrow keys to the document — which has nothing to scroll — so start focus
-  // on the content, as long as nothing else has claimed it.
-  const contentRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (document.activeElement === document.body) contentRef.current?.focus({ preventScroll: true });
-  }, []);
-
   // Close the drawer after navigating (link click or back/forward)...
   useEffect(() => setMenuOpen(false), [slug]);
   // ...and on Escape while it's open.
@@ -174,7 +165,7 @@ export function App() {
   }, [menuOpen]);
 
   return (
-    <div className={page ? 'docs' : 'docs is-home'}>
+    <>
       {page && (
         <>
           {/* Clicking the drawer's blue area (outside the menu card) light-dismisses
@@ -188,7 +179,7 @@ export function App() {
                 it. Narrow, the drawer toggle below takes its place. */}
             <a className="brand is-pill" href="#/">
               <span className="brand-name">PrettyPanels</span>
-              <span className="brand-badge">alpha</span>
+              <span className="brand-badge">beta</span>
             </a>
             <div className="sidebar-container" onClick={(e) => e.stopPropagation()}>
               <nav>
@@ -235,13 +226,13 @@ export function App() {
             </button>
             <a className="brand is-pill" href="#/">
               <span className="brand-name">PrettyPanels</span>
-              <span className="brand-badge">alpha</span>
+              <span className="brand-badge">beta</span>
             </a>
           </div>
         </>
       )}
 
-      <main className="content" ref={contentRef} tabIndex={-1}>
+      <main className="content">
         {page ? (
           <DocPageView page={page} />
         ) : (
@@ -249,7 +240,7 @@ export function App() {
         )}
         <Footer />
       </main>
-    </div>
+    </>
   );
 }
 
@@ -268,10 +259,9 @@ function rewindTransitionAnimations() {
   }
 }
 
-/** The content column is the page's scroller, not the window (see the shell
- *  note in demo.css), so a new page starts at the top of that. */
+/** A new page starts at the top of the document. */
 function scrollContentToTop() {
-  document.querySelector('.content')?.scrollTo(0, 0);
+  window.scrollTo(0, 0);
 }
 
 /** The drawer toggle's glyphs: three bars, and the cross they become. */
@@ -336,6 +326,10 @@ const BENCH_FPS = [12, 24, 60];
  *  the Stepper's bounds and readout both derive from the array). */
 const BENCH_FPS_START = 1;
 
+/** Whether the hero shows the interactive bench (stages and transport). Off
+ *  for now; the tagline and install line stand alone. Flip to bring it back. */
+const SHOW_BENCH = false;
+
 /** The hero — a motion bench. Two Lottie stages run off a single posterized
  *  clock, and the transport under them is real pretty-panels hardware: a
  *  IconButton for play, a Slider that also scrubs, a Stepper on the frame rate.
@@ -363,6 +357,7 @@ function HeroBench() {
   fpsIdxRef.current = fpsIdx;
 
   useEffect(() => {
+    if (!SHOW_BENCH) return;
     const stages: [HTMLDivElement | null, string][] = [
       [prettyStage.current, prettyUrl],
       [panelsStage.current, panelsUrl],
@@ -431,65 +426,74 @@ function HeroBench() {
 
   return (
     <div className="hero-poster" aria-label="pretty-panels live demo">
-      <div className="hero-stages">
-        <div className="hero-stage" ref={prettyStage} />
-        <div className="hero-stage" ref={panelsStage} />
-      </div>
+      {SHOW_BENCH && (
+        <>
+          <div className="hero-stages">
+            <div className="hero-stage" ref={prettyStage} />
+            <div className="hero-stage" ref={panelsStage} />
+          </div>
 
-      <div className="hero-transport">
-        {/* The glyph is the only thing naming this control now, so `label`
-            carries the whole accessible name (and the tooltip). */}
-        <IconButton
-          mode="toggle"
-          active={playing}
-          onChange={setPlaying}
-          label={playing ? 'Pause' : 'Play'}
-        >
-          <Icon name={playing ? 'pause' : 'play'} size={15} />
-        </IconButton>
-        <div
-          className="hero-seek"
-          onPointerDown={startScrub}
-          onPointerUp={endScrub}
-          onPointerCancel={endScrub}
-        >
-          <Slider
-            label="Time"
-            value={time}
-            min={0}
-            max={BENCH_DUR}
-            step={0.01}
-            onChange={seek}
-            format={(v) => `${v.toFixed(2)}s`}
-            mode="absolute"
-          />
-        </div>
-        {/* Stepped by index, not by fps — the rate ladder isn't evenly spaced.
-            `format` turns the index back into the rate for display. */}
-        <Stepper
-          value={fpsIdx}
-          onChange={setFpsIdx}
-          min={0}
-          max={BENCH_FPS.length - 1}
-          step={1}
-          format={(i) => `${BENCH_FPS[i]} FPS`}
-        />
-      </div>
+          <div className="hero-transport">
+            {/* The glyph is the only thing naming this control now, so `label`
+                carries the whole accessible name (and the tooltip). */}
+            <IconButton
+              mode="toggle"
+              active={playing}
+              onChange={setPlaying}
+              label={playing ? 'Pause' : 'Play'}
+            >
+              <Icon name={playing ? 'pause' : 'play'} size={15} />
+            </IconButton>
+            <div
+              className="hero-seek"
+              onPointerDown={startScrub}
+              onPointerUp={endScrub}
+              onPointerCancel={endScrub}
+            >
+              <Slider
+                label="Time"
+                value={time}
+                min={0}
+                max={BENCH_DUR}
+                step={0.01}
+                onChange={seek}
+                format={(v) => `${v.toFixed(2)}s`}
+                mode="absolute"
+              />
+            </div>
+            {/* Stepped by index, not by fps — the rate ladder isn't evenly spaced.
+                `format` turns the index back into the rate for display. */}
+            <Stepper
+              value={fpsIdx}
+              onChange={setFpsIdx}
+              min={0}
+              max={BENCH_FPS.length - 1}
+              step={1}
+              format={(i) => `${BENCH_FPS[i]} FPS`}
+            />
+          </div>
+        </>
+      )}
 
-      <p className="hero-tagline">A compact, stylish component library</p>
+      {/* With the bench hidden, the wordmark and release ride a pill over the
+          headline, the sidebar's brand pill at a larger size. */}
+      {!SHOW_BENCH && (
+        <p className="hero-eyebrow">
+          <span className="brand-name">PrettyPanels</span>
+          <span className="hero-eyebrow-version">v{version}</span>
+        </p>
+      )}
+      <h1 className={SHOW_BENCH ? 'hero-tagline' : 'hero-tagline is-headline'}>
+        A compact, stylish component library
+      </h1>
       <p className="hero-sub">
         Quickly assemble sophisticated control-panel UIs with an intuitive set of components.
       </p>
 
-      {/* The install command, with the repo and the release it installs
-          beside it. */}
+      {/* The install command, with the release it installs beside it. */}
       <div className="hero-install">
         <ImportLine code="npm install pretty-panels" lang="sh" label="Copy install command" />
-        <a className="hero-github" href={REPO_URL} target="_blank" rel="noreferrer">
-          {GITHUB}
-          <span>GitHub</span>
-        </a>
-        <span className="hero-version">v{version}</span>
+        {SHOW_BENCH && <span className="hero-version">v{version}</span>}
       </div>
     </div>
   );
@@ -524,23 +528,130 @@ function CatalogCard({ page }: { page: DocPage }) {
   );
 }
 
+/** Blocks are whole app pieces rather than parts, so the home page shows
+ *  them as thumbnails over the catalog instead of as cards in it. The sidebar
+ *  still files them under their family. */
+const blocks = pages.filter((p) => p.family === 'Blocks');
+const parts = pages.filter((p) => p.family !== 'Blocks');
+const partFamilies = families.filter((f) => f.label !== 'Blocks');
+
+/** The hue every block card's thumbnail is drawn in shades of. */
+const BLOCK_HUE = 290;
+
+/** A block's thumbnail: a simplified drawing of what it puts on screen,
+ *  in plain boxes, so the pair reads at a glance without mounting either. */
+function BlockThumb({ slug }: { slug: string }) {
+  if (slug === 'splash-screen') {
+    return (
+      <div className="thumb thumb-splash" aria-hidden="true">
+        <span className="thumb-splash-mark">
+          <Icon name="hammer" />
+        </span>
+        <span className="thumb-splash-name">Workbench</span>
+        <div className="thumb-splash-actions">
+          {[0, 1, 2, 3].map((i) => (
+            <span className="thumb-splash-action" key={i}>
+              <i />
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (slug === 'command-palette') {
+    return (
+      <div className="thumb thumb-palette" aria-hidden="true">
+        {/* The sheet over a dimmed window: the field, then a heading and
+            rows, the second one lit. */}
+        <div className="thumb-palette-sheet">
+          <div className="thumb-palette-field">
+            <i />
+            <span />
+          </div>
+          <span className="thumb-palette-heading" />
+          {[0, 1, 2].map((i) => (
+            <div className="thumb-palette-row" key={i}>
+              <i />
+              <span />
+              <b />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (slug === 'timeline-dock') {
+    return (
+      <div className="thumb thumb-timeline" aria-hidden="true">
+        {/* The scene the dock is keying: a ball partway along its arc. */}
+        <svg className="thumb-timeline-scene" viewBox="0 0 180 50">
+          <path className="thumb-scene-path" d="M30 44 Q90 -12 150 44" />
+          <circle className="thumb-scene-ball" cx="78" cy="17.1" r="6" />
+        </svg>
+        <div className="thumb-timeline-dock">
+          <div className="thumb-timeline-transport">
+            <i />
+            <i />
+            <i />
+            <span className="thumb-timeline-time" />
+          </div>
+          <div className="thumb-timeline-ruler">
+            <span className="thumb-timeline-head" />
+          </div>
+          {[
+            [12, 46, 80],
+            [28, 64],
+            [12, 38, 72],
+          ].map((keys, i) => (
+            <div className="thumb-timeline-lane" key={i}>
+              {keys.map((x) => (
+                <b key={x} style={{ left: `${x}%` }} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return <div className="thumb" aria-hidden="true" />;
+}
+
 function Overview() {
   const [sort, setSort] = useState<CatalogSort>('family');
   const [sortOpen, setSortOpen] = useState(false);
   const sortButton = useRef<HTMLButtonElement>(null);
-  const byName = sort === 'family' ? [] : [...pages].sort((a, b) => a.name.localeCompare(b.name));
+  const byName = sort === 'family' ? [] : [...parts].sort((a, b) => a.name.localeCompare(b.name));
   if (sort === 'za') byName.reverse();
 
   return (
     <article className="home">
       <HeroBench />
       <div className="catalog-wave" aria-hidden="true" />
+      <section className="blocks">
+        <h3 className="catalog-count blocks-title">Blocks</h3>
+        <ul className="blocks-list">
+          {blocks.map((p) => (
+            <li key={p.slug}>
+              <a
+                className="block-card"
+                href={`#/${p.slug}`}
+                style={{ '--thumb-hue': BLOCK_HUE } as CSSProperties}
+              >
+                <BlockThumb slug={p.slug} />
+                <span className="block-name">{p.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="catalog-wave blocks-wave" aria-hidden="true" />
       <Toolbar
         className="catalog-bar"
         label="Components"
         end={
           <TextButton
             ref={sortButton}
+            className="catalog-sort"
             icon={SORT_ICON}
             aria-haspopup="menu"
             aria-expanded={sortOpen}
@@ -550,7 +661,7 @@ function Overview() {
           </TextButton>
         }
       >
-        <span className="catalog-count">{pages.length} components</span>
+        <span className="catalog-count">{parts.length} components</span>
       </Toolbar>
       <Menu
         open={sortOpen}
@@ -563,7 +674,7 @@ function Overview() {
       />
       {sort === 'family' ? (
         <section className="catalog">
-          {families.map((f) => (
+          {partFamilies.map((f) => (
             // `data-family` tints the cell's caption in the family's own hue,
             // as its cards are; the Experiments cell below carries none and
             // stays on the neutral palette.
@@ -590,6 +701,7 @@ function Overview() {
           </div>
         </section>
       )}
+      <div className="catalog-wave is-between" aria-hidden="true" />
       {/* Apps built on the kit, each a page of its own beside the docs: a
           feature card apiece, wider and louder than a component's, since it's
           the kit put to work rather than one part of it. */}
