@@ -1,18 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-// The SVG-only player, as the design canvas used — the default entry also
-// carries the canvas/html renderers, which this page never asks for.
-import lottie, { type AnimationItem } from 'lottie-web/build/player/lottie_svg';
 import { ImportLine } from './ImportLine';
 import { families, pages, type DocPage } from './catalog';
 import { PropsList } from './pages';
-import { Icon, IconButton, Menu, Slider, Stepper, TextButton, Toolbar } from '../src';
+import { Icon, Toolbar, type IconName } from '../src';
 import { version } from '../package.json';
-// Imported as URLs, not as modules: these two compositions are ~340KB of JSON
-// together, and lottie fetches them itself rather than having them inlined into
-// the demo bundle.
-import prettyUrl from './pretty.json?url';
-import panelsUrl from './panels.json?url';
 import pillotalkIconUrl from './pillotalk-studio/assets/logo.jpg';
 
 const GITHUB = (
@@ -163,25 +155,55 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
+  // ...and on a press outside the card and its toggle. Done from the document
+  // rather than with a scrim: iOS Safari hit-tests the window's edges to
+  // decide whether to let the page show through its status bar and toolbar,
+  // and a full-window box that takes presses turns both solid. The press that
+  // dismisses is swallowed, as a scrim would, so it doesn't also follow
+  // whatever link was under it.
+  const drawerCard = useRef<HTMLDivElement>(null);
+  const menuFab = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const inside = (t: EventTarget | null) =>
+      t instanceof Node && (drawerCard.current?.contains(t) || menuFab.current?.contains(t));
+    let swallow = false;
+    const onDown = (e: PointerEvent) => {
+      if (inside(e.target)) return;
+      swallow = true;
+      setMenuOpen(false);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!swallow) return;
+      swallow = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      // The click that ends the dismissing press lands after this cleanup, so
+      // leave its swallower up for that one event.
+      if (swallow) setTimeout(() => document.removeEventListener('click', onClick, true), 400);
+      else document.removeEventListener('click', onClick, true);
+    };
+  }, [menuOpen]);
 
   return (
     <>
       {page && (
         <>
-          {/* Clicking the drawer's blue area (outside the menu card) light-dismisses
-              it, like the scrim; stopPropagation on the card keeps menu clicks from
-              closing it (nav links still close via the slug effect). */}
-          <aside
-            className={`sidebar${menuOpen ? ' is-open' : ''}`}
-            onClick={() => setMenuOpen(false)}
-          >
+          {/* Narrow, a press outside the card closes the drawer (the effect
+              above); nav links close it through the slug effect. */}
+          <aside className={`sidebar${menuOpen ? ' is-open' : ''}`}>
             {/* The wordmark, detached from the card on a pill of its own above
                 it. Narrow, the drawer toggle below takes its place. */}
             <a className="brand is-pill" href="#/">
               <span className="brand-name">PrettyPanels</span>
               <span className="brand-badge">beta</span>
             </a>
-            <div className="sidebar-container" onClick={(e) => e.stopPropagation()}>
+            <div className="sidebar-container" ref={drawerCard}>
               <nav>
                 {families.map((f) => (
                   // `data-family` tints the pills in the family's hue — the same
@@ -203,18 +225,14 @@ export function App() {
               </nav>
             </div>
           </aside>
-          <div
-            className={`docs-scrim${menuOpen ? ' is-open' : ''}`}
-            onClick={() => setMenuOpen(false)}
-            aria-hidden="true"
-          />
           {/* Narrow only (on wide the sidebar is always a column): the
               drawer's toggle, a circle floating over the page's top-left
               corner where the drawer comes in from, and beside it the
               detached wordmark, standing in for the drawer's own as the link
-              home. Both sit above the scrim, so a second press of the toggle
-              closes the drawer as readily as the first opened it. */}
-          <div className="docs-menu-fab">
+              home. Both sit above the drawer, and count as inside it for
+              dismissal, so a second press of the toggle closes the drawer as
+              readily as the first opened it. */}
+          <div className="docs-menu-fab" ref={menuFab}>
             <button
               type="button"
               className="docs-menu-btn"
@@ -309,193 +327,261 @@ function DocPageView({ page }: { page: DocPage }) {
   );
 }
 
-/** Both Lottie compositions are 270 frames at 60fps — 4.5s — so one clock can
- *  drive the pair and keep them locked to each other. */
-const BENCH_DUR = 4.5;
-const BENCH_LAST_FRAME = 269;
+/** A mock's tone: how far its ground mixes toward the text colour, or with
+ *  `light`, toward the light gradient stop. */
+type MockPlace = { amt: string; light?: boolean };
 
-/** The posterize ladder, in fps. The bench quantises a smooth 60fps clock down
- *  onto one of these: the artwork snaps to held frames while the timeline under
- *  it keeps running smoothly, and that gap is what the hero is demonstrating. */
-const BENCH_FPS = [12, 24, 60];
+/** A mock's tone, as the CSS variable `.hero-mock` reads. */
+function mockStyle({ amt }: MockPlace) {
+  return { '--amt': amt } as CSSProperties;
+}
+const mockClass = (kind: string, p: MockPlace) => `hero-mock ${kind}${p.light ? ' is-light' : ''}`;
 
-/** Which rung of BENCH_FPS the bench starts on, as an index into it: 0 → 12fps,
- *  1 → 24fps, 2 → 60fps. Starts coarse, because the held frames are the whole
- *  point and 60fps just looks like ordinary playback. Change this one number to
- *  open on a different rate (or add a rung to BENCH_FPS above and point at it —
- *  the Stepper's bounds and readout both derive from the array). */
-const BENCH_FPS_START = 1;
+/** A generic panel's rows, top to bottom: a title bar, or a labelled
+ *  control — slider, switch, mini segmented control or a row of round
+ *  buttons. Varying the order is what keeps the panels apart. */
+type PanelRow = 'title' | 'slider' | 'switch' | 'seg' | 'dots';
 
-/** Whether the hero shows the interactive bench (stages and transport). Off
- *  for now; the tagline and install line stand alone. Flip to bring it back. */
-const SHOW_BENCH = false;
+function MockPanel(p: MockPlace & { rows?: PanelRow[]; w?: number }) {
+  const rows = p.rows ?? ['title', 'slider', 'slider', 'slider', 'switch'];
+  return (
+    <div
+      className={mockClass('mock-panel', p)}
+      style={p.w ? { ...mockStyle(p), width: `calc(${p.w} * var(--u))` } : mockStyle(p)}
+    >
+      {rows.map((r, i) => {
+        if (r === 'title') return <span className="mock-title" key={i} />;
+        return (
+          <div className="mock-row" key={i}>
+            <span className="mock-label" />
+            {r === 'slider' && (
+              <span className="mock-track">
+                <b style={{ width: `${(i * 23 + parseInt(p.amt) * 7) % 70 + 20}%` }} />
+              </span>
+            )}
+            {r === 'switch' && <span className="mock-switch" />}
+            {r === 'seg' && (
+              <span className="mock-mini-seg">
+                {[0, 1, 2].map((k) => (
+                  <i className={k === (i + 1) % 3 ? 'is-on' : undefined} key={k} />
+                ))}
+              </span>
+            )}
+            {r === 'dots' && (
+              <span className="mock-dots">
+                {[0, 1, 2].map((k) => (
+                  <i className={k === i % 3 ? 'is-on' : undefined} key={k} />
+                ))}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
-/** The hero — a motion bench. Two Lottie stages run off a single posterized
- *  clock, and the transport under them is real pretty-panels hardware: a
- *  IconButton for play, a Slider that also scrubs, a Stepper on the frame rate.
- *  The page is the demo — a visitor is driving the library before reading a word
- *  about it. Drop the rate and each drawn frame is held longer while the
- *  timeline keeps moving, which is the whole point of the piece. */
-function HeroBench() {
-  const prettyStage = useRef<HTMLDivElement>(null);
-  const panelsStage = useRef<HTMLDivElement>(null);
-  const anims = useRef<AnimationItem[]>([]);
-  const raf = useRef(0);
-  const lastTs = useRef<number | null>(null);
-  const lastFrame = useRef<number | null>(null);
-  const elapsed = useRef(0);
+function MockPlatter(p: MockPlace & { lit: number; wide?: boolean }) {
+  return (
+    <div className={mockClass(p.wide ? 'mock-platter is-wide' : 'mock-platter', p)} style={mockStyle(p)}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <span className={i === p.lit ? 'mock-tile is-on' : 'mock-tile'} key={i}>
+          <i />
+        </span>
+      ))}
+    </div>
+  );
+}
 
-  const [playing, setPlaying] = useState(true);
-  const [fpsIdx, setFpsIdx] = useState(BENCH_FPS_START);
-  const [time, setTime] = useState(0);
+/** A 270° dial from 7:30 round to 4:30; pathLength makes the filled arc's
+ *  dash a plain fraction of it. */
+const DIAL = 'M10.1 29.9 A14 14 0 1 1 29.9 29.9';
 
-  // The rAF loop is installed once and never torn down, so it reads the live
-  // transport state through refs rather than closing over one render's values.
-  const playingRef = useRef(playing);
-  playingRef.current = playing;
-  const fpsIdxRef = useRef(fpsIdx);
-  fpsIdxRef.current = fpsIdx;
+function MockGauges(p: MockPlace & { values: number[] }) {
+  return (
+    <div className={mockClass('mock-gauges', p)} style={mockStyle(p)}>
+      {p.values.map((v, i) => (
+        <svg className="mock-gauge" viewBox="0 0 40 40" key={i}>
+          <path className="mock-gauge-track" d={DIAL} pathLength={1} />
+          <path className="mock-gauge-fill" d={DIAL} pathLength={1} strokeDasharray={`${v} 1`} />
+          <circle className="mock-gauge-hub" cx="20" cy="20" r="3" />
+        </svg>
+      ))}
+    </div>
+  );
+}
 
+function MockToolbar(p: MockPlace & { short?: boolean }) {
+  return (
+    <div className={mockClass('mock-toolbar', p)} style={mockStyle(p)}>
+      <i className="is-on" />
+      <i />
+      {!p.short && <i />}
+      <span className="mock-divider" />
+      <i />
+      {!p.short && <span className="mock-text" />}
+    </div>
+  );
+}
+
+function MockSeg(p: MockPlace & { n: number; on: number }) {
+  return (
+    <div className={mockClass('mock-seg', p)} style={mockStyle(p)}>
+      {Array.from({ length: p.n }, (_, i) => (
+        <i className={i === p.on ? 'is-on' : undefined} key={i} />
+      ))}
+    </div>
+  );
+}
+
+function MockList(p: MockPlace & { on: number; lines: number[] }) {
+  return (
+    <div className={mockClass('mock-list', p)} style={mockStyle(p)}>
+      {p.lines.map((w, i) => (
+        <div className={i === p.on ? 'mock-item is-on' : 'mock-item'} key={i}>
+          <i />
+          <span style={{ width: `${w}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** An app icon: a squircle tile holding one of the kit's glyphs, like the
+ *  Splash Screen thumbnail's mark. */
+function MockIcon(p: MockPlace & { icon: IconName }) {
+  return (
+    <div className={mockClass('mock-icon', p)} style={mockStyle(p)}>
+      <Icon name={p.icon} />
+    </div>
+  );
+}
+
+/** A bento tile: a plain ground in its own tone with one mock centred on
+ *  it, for the pieces that keep their own shape (platters and the capsule
+ *  controls) rather than filling the cell. */
+function Tile({ children, ...p }: MockPlace & { children: ReactNode }) {
+  return (
+    <div className={mockClass('bento-tile', p)} style={mockStyle(p)}>
+      {children}
+    </div>
+  );
+}
+
+/** A bento block's pieces, each with its grid area (row / column / span
+ *  rows / span columns) on an 8×4 grid. Two blocks alternate across the
+ *  cloud so the pattern repeats without the same piece landing side by
+ *  side. */
+type Bento = [area: string, piece: JSX.Element][];
+
+const BENTO_A: Bento = [
+  ['1 / 1 / span 2 / span 3', <MockPanel amt="12%" rows={['title', 'switch', 'slider']} />],
+  ['1 / 4', <MockIcon amt="30%" light icon="pen" />],
+  ['2 / 4 / span 2', <MockPlatter amt="20%" lit={2} />],
+  ['4 / 4', <MockIcon amt="14%" icon="sparkle" />],
+  ['3 / 1 / span 1 / span 3', <MockGauges amt="26%" light values={[0.72, 0.4, 0.88]} />],
+  ['4 / 1 / span 1 / span 2', <Tile amt="8%"><MockSeg amt="8%" n={4} on={1} /></Tile>],
+  ['4 / 3', <MockIcon amt="34%" light icon="cursor" />],
+  ['1 / 5 / span 2 / span 2', <MockList amt="32%" light on={2} lines={[60, 85, 45, 72]} />],
+  ['1 / 7', <MockIcon amt="10%" icon="hammer" />],
+  ['1 / 8', <MockIcon amt="24%" light icon="dial" />],
+  ['2 / 7 / span 1 / span 2', <MockPlatter amt="16%" wide lit={1} />],
+  ['3 / 5 / span 2', <MockPlatter amt="36%" light lit={5} />],
+  ['3 / 6 / span 2 / span 3', <MockPanel amt="9%" rows={['dots', 'slider', 'switch']} />],
+];
+
+const BENTO_B: Bento = [
+  ['1 / 1 / span 2 / span 2', <MockList amt="28%" light on={1} lines={[70, 50, 82, 58]} />],
+  ['1 / 3 / span 1 / span 2', <MockPlatter amt="10%" wide lit={3} />],
+  ['2 / 3', <MockIcon amt="18%" icon="play" />],
+  ['2 / 4', <MockIcon amt="34%" light icon="eye" />],
+  ['3 / 1 / span 1 / span 2', <MockGauges amt="14%" values={[0.8, 0.25]} />],
+  ['4 / 1 / span 1 / span 2', <Tile amt="30%" light><MockToolbar amt="30%" light short /></Tile>],
+  ['3 / 3 / span 2 / span 3', <MockPanel amt="22%" light rows={['slider', 'seg', 'dots']} />],
+  ['1 / 5 / span 2', <MockPlatter amt="12%" lit={6} />],
+  ['1 / 6 / span 2 / span 3', <MockPanel amt="8%" rows={['title', 'slider', 'slider']} />],
+  ['3 / 6 / span 1 / span 3', <MockGauges amt="32%" light values={[0.45, 0.7, 0.2]} />],
+  ['4 / 6 / span 1 / span 2', <Tile amt="18%"><MockSeg amt="18%" n={3} on={2} /></Tile>],
+  ['4 / 8', <MockIcon amt="26%" light icon="lasso" />],
+];
+
+/** The hero's backdrop: a still bento of mini mockups of panels the kit
+ *  builds — panels, lists and gauges filling their cells, platters and
+ *  capsule controls on tiles, and app icons — drawn in plain boxes
+ *  like the block thumbnails. The two blocks tile in every direction from
+ *  the top of the window to past the install line, where the backdrop fades
+ *  out; the cloud clips what runs past its edges. */
+function HeroCloud() {
+  // Three rows of six blocks, alternating A and B along a row and starting
+  // on the other one each row down, so no block sits beside or under its
+  // twin.
+  return (
+    <div className="hero-cloud" aria-hidden="true">
+      {[0, 1, 2].map((row) => (
+        <div className="bento-row" key={row}>
+          {[0, 1, 2, 3, 4, 5].map((b) => (
+            <div className="bento" key={b}>
+              {((b + row) % 2 ? BENTO_B : BENTO_A).map(([area, piece], i) => (
+                <div className="bento-cell" style={{ gridArea: area }} key={i}>
+                  {piece}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The hero: the mockup cloud with the wordmark pill and headline over its
+ *  clear middle, then the supporting line and the install line. */
+function Hero() {
+  // Stuck once the sticky track has left its place at the top of the home
+  // page; the pill only wears its capsule then, bare over the hero.
+  const bar = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
   useEffect(() => {
-    if (!SHOW_BENCH) return;
-    const stages: [HTMLDivElement | null, string][] = [
-      [prettyStage.current, prettyUrl],
-      [panelsStage.current, panelsUrl],
-    ];
-    anims.current = stages
-      .filter((s): s is [HTMLDivElement, string] => s[0] != null)
-      .map(([container, path]) =>
-        lottie.loadAnimation({
-          container,
-          renderer: 'svg',
-          loop: false,
-          autoplay: false,
-          path,
-          rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
-        }),
-      );
-
-    const tick = (ts: number) => {
-      raf.current = requestAnimationFrame(tick);
-      const last = lastTs.current ?? ts;
-      lastTs.current = ts;
-      // Capped so a backgrounded tab doesn't fast-forward the clock on return.
-      if (playingRef.current) elapsed.current += Math.min(0.1, (ts - last) / 1000);
-
-      const now = elapsed.current % BENCH_DUR;
-      const hold = 60 / BENCH_FPS[fpsIdxRef.current];
-      const frame = Math.min(BENCH_LAST_FRAME, Math.floor((now * 60) / hold) * hold);
-      if (frame !== lastFrame.current) {
-        lastFrame.current = frame;
-        for (const a of anims.current) a.goToAndStop(frame, true);
-      }
-      setTime(now);
+    const el = bar.current;
+    if (!el) return;
+    const update = () => {
+      const home = el.parentElement!.getBoundingClientRect().top;
+      setStuck(el.getBoundingClientRect().top - home > 0.5);
     };
-    raf.current = requestAnimationFrame(tick);
-
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
     return () => {
-      cancelAnimationFrame(raf.current);
-      for (const a of anims.current) a.destroy();
-      anims.current = [];
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
     };
   }, []);
 
-  // Scrubbing moves the shared clock; the next tick repaints both stages off it.
-  // Clearing lastFrame forces that repaint even when the scrub lands inside the
-  // frame currently being held, so the stages track the thumb at any rate.
-  const seek = (v: number) => {
-    elapsed.current = v;
-    lastFrame.current = null;
-    setTime(v);
-  };
-
-  // A drag pauses for its own duration — otherwise the clock keeps advancing
-  // under the thumb and the two fight over the playhead. Release restores what
-  // the transport was doing before, so a scrub started while paused stays
-  // paused. Slider captures the pointer on its input, so a release outside the
-  // track still bubbles pointerup through this wrapper.
-  const resumeAfterScrub = useRef(false);
-  const startScrub = () => {
-    resumeAfterScrub.current = playingRef.current;
-    setPlaying(false);
-  };
-  const endScrub = () => {
-    if (resumeAfterScrub.current) setPlaying(true);
-    resumeAfterScrub.current = false;
-  };
-
   return (
-    <div className="hero-poster" aria-label="pretty-panels live demo">
-      {SHOW_BENCH && (
-        <>
-          <div className="hero-stages">
-            <div className="hero-stage" ref={prettyStage} />
-            <div className="hero-stage" ref={panelsStage} />
-          </div>
-
-          <div className="hero-transport">
-            {/* The glyph is the only thing naming this control now, so `label`
-                carries the whole accessible name (and the tooltip). */}
-            <IconButton
-              mode="toggle"
-              active={playing}
-              onChange={setPlaying}
-              label={playing ? 'Pause' : 'Play'}
-            >
-              <Icon name={playing ? 'pause' : 'play'} size={15} />
-            </IconButton>
-            <div
-              className="hero-seek"
-              onPointerDown={startScrub}
-              onPointerUp={endScrub}
-              onPointerCancel={endScrub}
-            >
-              <Slider
-                label="Time"
-                value={time}
-                min={0}
-                max={BENCH_DUR}
-                step={0.01}
-                onChange={seek}
-                format={(v) => `${v.toFixed(2)}s`}
-                mode="absolute"
-              />
-            </div>
-            {/* Stepped by index, not by fps — the rate ladder isn't evenly spaced.
-                `format` turns the index back into the rate for display. */}
-            <Stepper
-              value={fpsIdx}
-              onChange={setFpsIdx}
-              min={0}
-              max={BENCH_FPS.length - 1}
-              step={1}
-              format={(i) => `${BENCH_FPS[i]} FPS`}
-            />
-          </div>
-        </>
-      )}
-
-      {/* With the bench hidden, the wordmark and release ride a pill over the
-          headline, the sidebar's brand pill at a larger size. */}
-      {!SHOW_BENCH && (
+    <>
+      {/* The wordmark pill, outside the poster so it can stick to the top of
+          the window for the whole home page. It starts where it sat in the
+          hero, over the headline, and the hero keeps that room clear. */}
+      <div className={`hero-eyebrow-bar${stuck ? ' is-stuck' : ''}`} ref={bar}>
         <p className="hero-eyebrow">
           <span className="brand-name">PrettyPanels</span>
           <span className="hero-eyebrow-version">v{version}</span>
         </p>
-      )}
-      <h1 className={SHOW_BENCH ? 'hero-tagline' : 'hero-tagline is-headline'}>
-        A compact, stylish component library
-      </h1>
-      <p className="hero-sub">
-        Quickly assemble sophisticated control-panel UIs with an intuitive set of components.
-      </p>
-
-      {/* The install command, with the release it installs beside it. */}
-      <div className="hero-install">
-        <ImportLine code="npm install pretty-panels" lang="sh" label="Copy install command" />
-        {SHOW_BENCH && <span className="hero-version">v{version}</span>}
       </div>
-    </div>
+      <div className="hero-poster">
+        {/* The headline and supporting line, centred over the cloud. */}
+        <div className="hero-visual">
+          <HeroCloud />
+          <h1 className="hero-tagline">A component library for React</h1>
+          <p className="hero-sub">
+            Quickly assemble sophisticated control-panel UIs with an intuitive set of components.
+          </p>
+        </div>
+        <div className="hero-install">
+          <ImportLine code="npm install pretty-panels" lang="sh" label="Copy install command" />
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -516,6 +602,80 @@ const SORT_ICON = (
   </svg>
 );
 
+/** The catalog's sort picker. The site's own popover rather than the kit's
+ *  Menu: the page is docs chrome, so it dresses in the docs' surface and
+ *  type, not as one of the parts it's listing. */
+function SortMenu({ value, onChange }: { value: CatalogSort; onChange: (s: CatalogSort) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const ids = Object.keys(SORT_LABELS) as CatalogSort[];
+
+  // Focus the checked row on open; close on Escape or a press outside.
+  useEffect(() => {
+    if (!open) return;
+    root.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target instanceof Node && root.current?.contains(e.target))) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const onListKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    rows[(at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus();
+  };
+
+  return (
+    <div className="catalog-sort-wrap" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className="catalog-sort"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {SORT_ICON}
+        {SORT_LABELS[value]}
+      </button>
+      {open && (
+        <div className="catalog-sort-menu" role="menu" aria-label="Sort components" onKeyDown={onListKey}>
+          {ids.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === id}
+              className="catalog-sort-item"
+              onClick={() => {
+                onChange(id);
+                setOpen(false);
+                button.current?.focus();
+              }}
+            >
+              {SORT_LABELS[id]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** One component's card. `data-family` tints it in its family's hue, so a
  *  card keeps its colour when a name sort takes it out of its family's cell. */
 function CatalogCard({ page }: { page: DocPage }) {
@@ -531,7 +691,7 @@ function CatalogCard({ page }: { page: DocPage }) {
 /** Blocks are whole app pieces rather than parts, so the home page shows
  *  them as thumbnails over the catalog instead of as cards in it. The sidebar
  *  still files them under their family. */
-const blocks = pages.filter((p) => p.family === 'Blocks');
+const blocks = families.find((f) => f.label === 'Blocks')?.items ?? [];
 const parts = pages.filter((p) => p.family !== 'Blocks');
 const partFamilies = families.filter((f) => f.label !== 'Blocks');
 
@@ -583,11 +743,6 @@ function BlockThumb({ slug }: { slug: string }) {
   if (slug === 'timeline-dock') {
     return (
       <div className="thumb thumb-timeline" aria-hidden="true">
-        {/* The scene the dock is keying: a ball partway along its arc. */}
-        <svg className="thumb-timeline-scene" viewBox="0 0 180 50">
-          <path className="thumb-scene-path" d="M30 44 Q90 -12 150 44" />
-          <circle className="thumb-scene-ball" cx="78" cy="17.1" r="6" />
-        </svg>
         <div className="thumb-timeline-dock">
           <div className="thumb-timeline-transport">
             <i />
@@ -618,15 +773,12 @@ function BlockThumb({ slug }: { slug: string }) {
 
 function Overview() {
   const [sort, setSort] = useState<CatalogSort>('family');
-  const [sortOpen, setSortOpen] = useState(false);
-  const sortButton = useRef<HTMLButtonElement>(null);
   const byName = sort === 'family' ? [] : [...parts].sort((a, b) => a.name.localeCompare(b.name));
   if (sort === 'za') byName.reverse();
 
   return (
     <article className="home">
-      <HeroBench />
-      <div className="catalog-wave" aria-hidden="true" />
+      <Hero />
       <section className="blocks">
         <h3 className="catalog-count blocks-title">Blocks</h3>
         <ul className="blocks-list">
@@ -648,30 +800,10 @@ function Overview() {
       <Toolbar
         className="catalog-bar"
         label="Components"
-        end={
-          <TextButton
-            ref={sortButton}
-            className="catalog-sort"
-            icon={SORT_ICON}
-            aria-haspopup="menu"
-            aria-expanded={sortOpen}
-            onClick={() => setSortOpen((o) => !o)}
-          >
-            {SORT_LABELS[sort]}
-          </TextButton>
-        }
+        end={<SortMenu value={sort} onChange={setSort} />}
       >
         <span className="catalog-count">{parts.length} components</span>
       </Toolbar>
-      <Menu
-        open={sortOpen}
-        onClose={() => setSortOpen(false)}
-        anchor={sortButton}
-        align="end"
-        label="Sort components"
-        items={(Object.keys(SORT_LABELS) as CatalogSort[]).map((id) => ({ id, label: SORT_LABELS[id], checked: sort === id }))}
-        onSelect={(id) => setSort(id as CatalogSort)}
-      />
       {sort === 'family' ? (
         <section className="catalog">
           {partFamilies.map((f) => (

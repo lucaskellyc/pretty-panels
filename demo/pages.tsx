@@ -574,34 +574,15 @@ export function TextButtonExample() {
 export function PlatterExample() {
   const [transport, setTransport] = useState('pause');
   const [tool, setTool] = useState('move');
+  const [belt, setBelt] = useState('zoom');
   const [guides, setGuides] = useState(true);
   const [locked, setLocked] = useState(false);
   return (
-    <div className="doc-stack" style={{ alignItems: 'center' }}>
-      {/* One choice out of several — exactly one segment is ever lit, and the
-          tray reports which through `onChange`. */}
-      <Platter
-        mode="single"
-        label="Transport"
-        value={transport}
-        onChange={setTransport}
-        items={[
-          { value: 'play', icon: <Icon name="play" />, label: 'Play' },
-          { value: 'pause', icon: <Icon name="pause" />, label: 'Pause' },
-          { value: 'end', icon: <Icon name="skip-end" />, label: 'Skip to end' },
-          { value: 'loop', icon: <Icon name="loop" />, label: 'Loop', disabled: true },
-        ]}
-      />
-      {/* Independent toggles: both can be on at once, and each carries its own
-          handler. Same tray, different job. */}
-      <Platter
-        label="View"
-        items={[
-          { icon: <Icon name="eye" />, text: 'Guides', active: guides, onClick: () => setGuides((v) => !v) },
-          { icon: <Icon name="lock" />, text: 'Lock', active: locked, onClick: () => setLocked((v) => !v) },
-          { icon: <Icon name="sparkle" />, text: 'Effects', disabled: true },
-        ]}
-      />
+    // The stacked trays lead and the strips stack in a column beside them, so
+    // the four share a row on a wide plate and wrap on a narrow one. Everything
+    // hangs from one top line, one leading edge and one gap, so the edges line
+    // up; the whole group shrinks to fit and centres on the plate.
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 20, width: 'fit-content', marginInline: 'auto' }}>
       <Platter
         mode="single"
         orientation="vertical"
@@ -614,6 +595,49 @@ export function PlatterExample() {
           { value: 'scale', icon: <Icon name="scale" />, text: 'Scale' },
         ]}
       />
+      {/* A toolbelt: the same single choice, in a grid two columns wide. */}
+      <Platter
+        mode="single"
+        columns={2}
+        label="Tools"
+        value={belt}
+        onChange={setBelt}
+        items={[
+          { value: 'select', icon: <Icon name="cursor" />, label: 'Select' },
+          { value: 'zoom', icon: <Icon name="zoom-in" />, label: 'Zoom' },
+          { value: 'marquee', icon: <Icon name="marquee" />, label: 'Marquee' },
+          { value: 'lasso', icon: <Icon name="lasso" />, label: 'Lasso' },
+          { value: 'move', icon: <Icon name="move" />, label: 'Move' },
+          { value: 'rotate', icon: <Icon name="rotate" />, label: 'Rotate' },
+          { value: 'scale', icon: <Icon name="scale" />, label: 'Scale' },
+        ]}
+      />
+      <div className="doc-stack" style={{ alignItems: 'flex-start' }}>
+        {/* One choice out of several — exactly one segment is ever lit, and the
+            tray reports which through `onChange`. */}
+        <Platter
+          mode="single"
+          label="Transport"
+          value={transport}
+          onChange={setTransport}
+          items={[
+            { value: 'play', icon: <Icon name="play" />, label: 'Play' },
+            { value: 'pause', icon: <Icon name="pause" />, label: 'Pause' },
+            { value: 'end', icon: <Icon name="skip-end" />, label: 'Skip to end' },
+            { value: 'loop', icon: <Icon name="loop" />, label: 'Loop', disabled: true },
+          ]}
+        />
+        {/* Independent toggles: both can be on at once, and each carries its own
+            handler. Same tray, different job. */}
+        <Platter
+          label="View"
+          items={[
+            { icon: <Icon name="eye" />, text: 'Guides', active: guides, onClick: () => setGuides((v) => !v) },
+            { icon: <Icon name="lock" />, text: 'Lock', active: locked, onClick: () => setLocked((v) => !v) },
+            { icon: <Icon name="sparkle" />, text: 'Effects', disabled: true },
+          ]}
+        />
+      </div>
     </div>
   );
 }

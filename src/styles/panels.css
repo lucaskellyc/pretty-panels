@@ -1355,6 +1355,14 @@ select.dropdown-trigger {
   outline: none;
   animation: pp-popover-in var(--dur-slow) var(--ease-out);
 }
+/* The top layer hangs an invisible ::backdrop over the whole window behind
+   the surface. Nothing uses it — the popover is `manual` and the component
+   does its own outside-press dismissal — but iOS Safari reads a fixed box at
+   the window's edges as a reason to paint its status-bar and toolbar areas
+   solid instead of letting the page show through. */
+.pp-popover::backdrop {
+  display: none;
+}
 /* Grown from the edge it hangs off, so the entrance reads as the anchor opening
    it. `data-side` is the side actually used, after any flip. */
 .pp-popover[data-side="bottom"] { transform-origin: top center; }

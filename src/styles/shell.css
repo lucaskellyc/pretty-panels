@@ -249,6 +249,14 @@
   flex-direction: column;
   border-radius: calc(var(--control-sm) / 2 + var(--space-1));
 }
+/* A grid (`columns`) fills row by row; each column is as wide as its widest
+   segment, so icon-only tools stay square. Its corners are pinned the way a
+   column's are, for the same reason. A short last row stays left-aligned. */
+.pp-platter.is-grid {
+  display: inline-grid;
+  grid-template-columns: repeat(var(--pp-platter-columns), auto);
+  border-radius: calc(var(--control-sm) / 2 + var(--space-1));
+}
 
 .pp-platter-btn {
   display: inline-flex;
@@ -273,6 +281,11 @@
 /* Text segments hug their label with a little breathing room; icon-only ones
    stay square via `min-width`. */
 .pp-platter-btn.has-text { padding: 0 var(--space-3); }
+/* Stacked, a centred icon-and-label pair drifts with the label's length, so
+   the rows start from the leading edge instead: icons in one column, labels
+   in the next. Icon-only segments have nothing to align and stay centred. */
+.pp-platter.is-vertical .pp-platter-btn.has-text,
+.pp-platter.is-grid .pp-platter-btn.has-text { justify-content: flex-start; }
 /* Hover goes one step deeper than the tray, the direction every hover in this
    set travels — and the same step a standalone button takes, since the tray and
    the button share a resting ground. */
