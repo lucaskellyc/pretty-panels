@@ -11,7 +11,8 @@
 //   wait <ms>           sleep
 //   ss <name>           screenshot (viewport) to shots/<name>.png
 //   eval <js>           evaluate an expression in the page and print the result
-// Env: PP_URL (default http://localhost:5199/pretty-panels/), PP_WIDTH/PP_HEIGHT.
+// Env: PP_URL (default http://localhost:5199/pretty-panels/), PP_WIDTH/PP_HEIGHT,
+// PP_SCHEME (light | dark), PP_SCALE (device pixel ratio, default 1).
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -38,6 +39,8 @@ mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.PP_CHANNEL ?? 'chrome' });
 const page = await browser.newPage({
   viewport: { width: +(process.env.PP_WIDTH ?? 1280), height: +(process.env.PP_HEIGHT ?? 900) },
+  colorScheme: process.env.PP_SCHEME ?? 'light',
+  deviceScaleFactor: +(process.env.PP_SCALE ?? 1),
 });
 page.on('pageerror', (e) => console.log('PAGEERROR', String(e)));
 page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text(), m.location().url));

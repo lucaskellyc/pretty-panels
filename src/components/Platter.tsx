@@ -1,4 +1,4 @@
-import { type ReactNode, useId, forwardRef } from 'react';
+import { type CSSProperties, type ReactNode, useId, forwardRef } from 'react';
 import { cx } from './util';
 
 export interface PlatterItem {
@@ -26,8 +26,13 @@ export interface PlatterItem {
 interface PlatterBaseProps {
   /** The segments, left-to-right (or top-to-bottom when vertical). */
   items: PlatterItem[];
-  /** Lay the segments in a row (default) or a column. */
+  /** Lay the segments in a row (default) or a column. Ignored when `columns`
+   *  is set. */
   orientation?: 'horizontal' | 'vertical';
+  /** Lay the segments in a grid this many columns wide, filling row by row —
+   *  a toolbelt of tools rather than a strip of them. The columns are as wide
+   *  as their widest segment, so the grid stays square with icon-only items. */
+  columns?: number;
   /** Accessible name for the group. */
   label?: string;
   className?: string;
@@ -61,7 +66,8 @@ export interface PlatterSingleProps extends PlatterBaseProps {
 export type PlatterProps = PlatterMultiProps | PlatterSingleProps;
 
 /**
- * A capsule platter — a tray holding a row or column of icon and text buttons.
+ * A capsule platter — a tray holding a row, column or grid of icon and text
+ * buttons.
  * Mix `icon`- and `text`-bearing items freely; each segment lights up on hover
  * and paints the accent when selected. Drop it anywhere: it hugs its contents
  * (`width: fit-content`).
@@ -81,7 +87,7 @@ export type PlatterProps = PlatterMultiProps | PlatterSingleProps;
  * handlers here — the same trade `RadioGroup` makes.
  */
 export const Platter = forwardRef<HTMLDivElement, PlatterProps>(function Platter(props: PlatterProps, ref) {
-  const { items, orientation = 'horizontal', label, className } = props;
+  const { items, orientation = 'horizontal', columns, label, className } = props;
   // Narrowed once, into a `const`, so the single branch's props stay narrowed
   // inside the map callback below (a parameter's narrowing would not survive the
   // nested function).
@@ -90,10 +96,12 @@ export const Platter = forwardRef<HTMLDivElement, PlatterProps>(function Platter
 
   return (
     <div ref={ref}
-      className={cx('pp-platter', orientation === 'vertical' && 'is-vertical', className)}
+      className={cx('pp-platter', columns ? 'is-grid' : orientation === 'vertical' && 'is-vertical', className)}
       role={sel ? 'radiogroup' : 'toolbar'}
       aria-label={label}
-      aria-orientation={orientation}
+      // A grid runs both ways, so it claims neither orientation.
+      aria-orientation={columns ? undefined : orientation}
+      style={columns ? ({ '--pp-platter-columns': columns } as CSSProperties) : undefined}
     >
       {items.map((item, i) => {
         const hasText = item.text != null;

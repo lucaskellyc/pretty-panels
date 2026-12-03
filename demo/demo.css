@@ -22,6 +22,9 @@
   --doc-bg: hsl(var(--doc-hue-neutral) 38% 84%);
   --doc-surface: hsl(calc(var(--doc-hue-neutral) + 2) 54% 92%);
   --doc-surface-recessed: hsl(calc(var(--doc-hue-neutral) - 2) 32% 80%);
+  /* A step past recessed, for a well sitting on a recessed ground (the
+     install capsule on the hero). */
+  --doc-surface-sunken: hsl(calc(var(--doc-hue-neutral) - 4) 30% 73%);
   --doc-heading: hsl(calc(var(--doc-hue-neutral) - 10) 40% 14%);
   --doc-text: hsl(calc(var(--doc-hue-neutral) - 10) 40% 14%);
   --doc-quiet: hsl(calc(var(--doc-hue-neutral) - 10) 24% 40%);
@@ -92,6 +95,7 @@
     --doc-bg: hsl(var(--doc-hue-neutral) 24% 12%);
     --doc-surface: hsl(var(--doc-hue-neutral) 32% 15%);
     --doc-surface-recessed: hsl(var(--doc-hue-neutral) 32% 16%);
+    --doc-surface-sunken: hsl(var(--doc-hue-neutral) 30% 22%);
     --doc-heading: hsl(calc(var(--doc-hue-neutral) + 4) 24% 94%);
     --doc-text: hsl(calc(var(--doc-hue-neutral) + 4) 24% 94%);
     --doc-quiet: hsl(var(--doc-hue-neutral) 24% 66%);
@@ -412,23 +416,9 @@ a:focus-visible {
   font-weight: 600;
 }
 
-/* ---- Drawer click-catcher (narrow only). Transparent — it just closes the
-   drawer when you tap outside it. ---- */
-.docs-scrim {
-  display: none; /* -> block on narrow */
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  pointer-events: none;
-}
-.docs-scrim.is-open {
-  pointer-events: auto;
-}
-
 /* ---- Drawer toggle (narrow only). A circle floating over the page's
    top-left corner on the side the drawer slides in from, with the detached
-   wordmark (.brand.is-pill) beside it as the link home; above the scrim (40)
-   and the drawer (50) so the toggle can close what it opened. They sit flat
+   wordmark (.brand.is-pill) beside it as the link home; above the drawer (50) so the toggle can close what it opened. They sit flat
    on the page until it scrolls beneath them (see fab-lift). `--fab-clear` is how far down they reach, so the page
    and the drawer's card can each start below them. ---- */
 .docs-menu-fab {
@@ -615,7 +605,7 @@ a:focus-visible {
   max-width: 100%;
   padding: 4px 18px 4px 4px;
   border-radius: var(--doc-radius-pill);
-  background: var(--doc-surface-recessed);
+  background: var(--doc-surface-sunken);
 }
 /* The capsule is its ground, so it drops the inline-code pill that any
    `code` outside a `pre` gets. */
@@ -1109,9 +1099,8 @@ a:focus-visible {
 
 /* ============================================================
    Home — "the page is the demo"
-   The hero is a motion bench: two Lottie stages share one posterized clock, and
-   the transport driving them is real pretty-panels hardware. Boldness lives
-   here; everything below stays quiet.
+   The hero is a cloud of mini panel mockups over a large headline. Boldness
+   lives here; everything below stays quiet.
    ============================================================ */
 
 /* Home runs wider than the component pages' reading column — it's a catalog
@@ -1126,6 +1115,27 @@ a:focus-visible {
    the `vt-home` transition). */
 .home {
   view-transition-name: home-page;
+  /* The page colour again, under the home page itself. The transition name
+     makes it the backdrop the wordmark pill's blur samples, and the body's
+     colour sits outside it — left transparent, the blur would only smear a
+     copy of the cards over their sharp originals. */
+  background: var(--doc-bg);
+  /* The hero's top, 8px under the window's, set against the content's top
+     padding so it holds when narrow screens grow that padding to clear the
+     drawer toggle — which the home page doesn't have. */
+  --hero-top: calc(8px - var(--pad-top));
+  /* The wordmark pill's subtle lift off the cloud. */
+  --hero-shadow: 0 6px 16px -8px hsl(calc(var(--doc-hue-neutral) - 10) 34% 16% / 0.22);
+  --hero-x: 48px;
+  /* The room over the wordmark pill in the hero, and the pill's height —
+     the pill rides outside the hero (so it can stick), and the hero keeps
+     the two clear above the headline. */
+  --hero-pill-pad: 24px;
+  --eyebrow-h: 60px;
+  /* Where the pill sits, from the top of the home page: right where it
+     sticks, a small gap under the window's top edge, so it never moves —
+     it's a header from the first frame. */
+  --eyebrow-y: calc(max(12px, env(safe-area-inset-top)) - var(--pad-top));
 }
 
 /* ---- Hero (a full-bleed dotted stage) ----
@@ -1134,8 +1144,6 @@ a:focus-visible {
    the page instead of ending at an edge. The padding adds the same amounts
    back, so the hero's contents stay where the poster used to hold them. */
 .hero-poster {
-  --hero-top: 32px;
-  --hero-x: 48px;
   position: relative;
   /* Keeps the backdrop's z-index: -1 behind the hero's own content without
      dropping it behind the page. */
@@ -1148,155 +1156,634 @@ a:focus-visible {
 }
 /* The ground lives on a pseudo-element so the fade can be a mask: masking the
    hero itself would fade the live controls out with it. */
+@media (prefers-color-scheme: dark) {
+  .home {
+    --hero-shadow: 0 8px 20px -8px hsl(var(--doc-hue-neutral) 55% 2% / 0.5);
+  }
+}
 .hero-poster::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(var(--doc-example-grid) 1px, transparent 1px) 0 0 / 18px 18px,
-    var(--doc-surface-recessed);
+  background: var(--doc-surface-recessed);
   -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent);
   mask-image: linear-gradient(to bottom, #000 45%, transparent);
   pointer-events: none;
 }
 
-/* The two Lottie stages, side by side on wide posters and stacked once they
-   can't hold their minimum. The aspect-ratio reserves each stage's box before
-   the JSON lands, so the poster doesn't jolt taller when lottie injects its
-   SVG. */
-.hero-stages {
+/* The cloud, with the pill, headline and supporting line stacked over it. It runs the full
+   width of the window, cancelling the poster's side padding, and is the size
+   container the cloud's unit is measured against. The cloud fills it behind
+   the stack, so its height is the stack's plus this padding. */
+.hero-visual {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0;
-  width: 100%;
-  margin: 14px 0 24px;
-}
-.hero-stage {
-  flex: 1 1 180px;
-  min-width: 120px;
-  max-width: 320px;
-  aspect-ratio: 750 / 400;
-  margin-top: -24px;
-}
-.hero-stage svg {
-  display: block;
+  flex-direction: column;
+  align-items: center;
+  /* The side padding gives back the poster's gutter to the text, which the
+     full-width box cancelled; the cloud ignores it, filling the box. */
+  padding: calc(var(--hero-pill-pad) + var(--eyebrow-h)) calc(var(--pad-x) + var(--hero-x)) 14px;
+  /* Tall enough for the cloud's three lanes at any headline size. */
+  min-height: calc(58 * min(600px, 100cqw) / 100);
+  width: calc(100% + 2 * (var(--pad-x) + var(--hero-x)));
+  margin-inline: calc(-1 * (var(--pad-x) + var(--hero-x)));
+  container-type: inline-size;
 }
 
-/* The transport — real library controls in a row. The Slider takes the slack;
-   the button and stepper hug their content. Both children are reaching into
-   component internals (`.slider-row`, `.switch-row`) purely to undo the
-   vertical rhythm they carry for stacking inside a Panel, which is wrong for a
-   single horizontal strip. */
-.hero-transport {
+/* ---- The mockup cloud ----
+   Mini panels, overlapping, spread across the whole width and kept quiet —
+   flat and unstroked, told apart by tone alone: the hero's ground with the
+   text colour or the light gradient stop mixed in at low strengths.
+   Everything is sized in --u, a hundredth of the middle 600px (or of the
+   window, when narrower), so the panels keep one size however wide the
+   window is. They ride in three lanes that pan right at different speeds. */
+.hero-cloud {
+  --u: calc(min(600px, 100cqw) / 100);
+  /* Out past the stack in every direction: up to the window's top edge
+     (the poster's top padding), down past the install line to the
+     poster's foot, and to both sides. */
+  position: absolute;
+  top: calc(-1 * (var(--pad-top) + var(--hero-top)));
+  bottom: -110px;
+  left: 0;
+  right: 0;
+  /* Its own stacking layer, so the panels raised within it stay behind
+     the pill and headline; and it never takes a press. */
+  z-index: 0;
+  overflow: clip;
+  pointer-events: none;
+  /* Clear under the pill and text, so they stay legible — an ellipse
+     around the text block — and faded out along the bottom edge. */
+  -webkit-mask-image:
+    radial-gradient(ellipse 500px 443px at 50% calc(var(--pad-top) + var(--hero-top) + 80px), transparent 25%, #000),
+    linear-gradient(to bottom, #000 calc(100% - 300px), transparent calc(100% - 30px));
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(ellipse 500px 443px at 50% calc(var(--pad-top) + var(--hero-top) + 80px), transparent 25%, #000),
+    linear-gradient(to bottom, #000 calc(100% - 300px), transparent calc(100% - 30px));
+  mask-composite: intersect;
+}
+
+/* The bento: blocks of an 8×4 grid of square cells, tiled in rows that
+   run out to every edge. Each row is centred, and every other row slides
+   half a block over, brickwork-style, so the repeat doesn't line up in
+   columns. One cell size and one gap serve rows, columns, blocks and
+   rows of blocks alike, so every piece keeps its shape — a 1×1 icon is
+   square, a 3×2 panel always 3:2 plus its gap — at any window size. */
+.hero-cloud {
+  --cell: calc(12 * var(--u));
+  --gap: calc(3 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap);
+  padding-top: var(--gap);
+}
+.bento-row {
+  flex: none;
+  display: flex;
+  gap: var(--gap);
+}
+.bento-row:nth-child(even) {
+  translate: calc(4 * (var(--cell) + var(--gap))) 0;
+}
+.bento {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(8, var(--cell));
+  grid-template-rows: repeat(4, var(--cell));
+  gap: var(--gap);
+}
+/* A cell is a one-item grid, so its piece stretches to fill it. Pieces
+   that carry a set width or a square shape of their own drop it here. */
+.bento-cell {
+  display: grid;
+  min-height: 0;
+}
+.bento-cell > .mock-list,
+.bento-cell > .mock-gauges {
+  width: auto;
+}
+.bento-cell > .mock-panel,
+.bento-cell > .mock-list {
+  justify-content: space-between;
+}
+.bento-cell > .mock-icon {
+  width: auto;
+  aspect-ratio: auto;
+  border-radius: calc(3.4 * var(--u));
+}
+.bento-cell > .mock-icon svg {
+  width: calc(7.5 * var(--u));
+  height: calc(7.5 * var(--u));
+}
+/* Gauges fill their capsule's height, each dial as wide as it is tall. */
+.bento-cell > .mock-gauges {
+  justify-content: space-around;
+}
+.bento-cell .mock-gauge {
+  flex: 0 1 auto;
+  height: 100%;
+}
+/* A platter is its own plate, hugging its rows and centred in its cell.
+   Upright, it's a cell wide; with a 2u pad and 2u between buttons, its
+   five rows of 3u buttons come to two cells and a gap tall, so it lines
+   up with the panels beside it. Laid flat it's the same turned on its
+   side: two cells and a gap wide, a cell tall (its --pad and --tile-gap
+   are its own; --gap is the bento's). */
+.bento-cell > .mock-platter {
+  --w: var(--cell);
+  --pad: calc(2 * var(--u));
+  --tile-gap: calc(2 * var(--u));
+  align-self: center;
+  justify-self: center;
+}
+.bento-cell > .mock-platter.is-wide {
+  --w: calc(2 * var(--cell) + var(--gap));
+}
+/* A tile centres its piece and lends it its ground. */
+.bento-tile {
+  align-items: center;
+  justify-content: center;
+}
+.bento-tile > .hero-mock {
+  background: none;
+}
+
+/* A mock: a flat, unstroked plate in the hero's ground, shifted a touch by
+   its own --tint/--amt — toward the text colour for more contrast, or
+   toward the light gradient stop — so neighbours read as separate pieces. */
+.hero-mock {
+  --thumb-grad-light: color-mix(in srgb, var(--tint, var(--doc-text)) var(--amt, 5%), var(--doc-surface-recessed));
+  /* Buttons and knobs sit a step lighter than their own panel, and the marks
+     a step or more darker, whatever the panel's tone. */
+  --thumb-plate: color-mix(in srgb, var(--doc-grad-light) 45%, var(--thumb-grad-light));
+  --thumb-soft: color-mix(in srgb, var(--doc-text) 8%, var(--thumb-grad-light));
+  --thumb-mid: color-mix(in srgb, var(--doc-text) 16%, var(--thumb-grad-light));
+  --thumb-strong: color-mix(in srgb, var(--doc-text) 26%, var(--thumb-grad-light));
+  --thumb-ink: color-mix(in srgb, var(--doc-text) 26%, var(--thumb-grad-light));
+  position: relative;
+  display: flex;
+  border-radius: calc(3 * var(--u));
+  background: var(--thumb-grad-light);
+}
+/* Tints for a panel to opt into: the light stop instead of the text colour. */
+.hero-mock.is-light {
+  --tint: var(--doc-grad-light);
+}
+@media (prefers-color-scheme: dark) {
+  /* Dark, the light stop is barely off the ground, so it's lifted toward the
+     text colour to keep those panels apart from it. */
+  .hero-mock.is-light {
+    --tint: color-mix(in srgb, var(--doc-text) 22%, var(--doc-grad-light));
+  }
+  /* Dark, "lighter than the panel" has to come from the text colour too. */
+  .hero-mock {
+    --thumb-plate: color-mix(in srgb, var(--doc-text) 13%, var(--thumb-grad-light));
+  }
+}
+
+/* A generic panel: a title bar, three sliders and a switch. */
+.mock-panel {
+  flex-direction: column;
+  gap: calc(2.4 * var(--u));
+  padding: calc(3 * var(--u));
+}
+.mock-title {
+  width: 45%;
+  height: calc(1.6 * var(--u));
+  margin-bottom: calc(0.6 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--thumb-ink);
+  opacity: 0.8;
+}
+.mock-row {
   display: flex;
   align-items: center;
-  gap: 13px;
-  width: 100%;
-  max-width: 520px;
-  margin-top: 4px;
+  gap: calc(2 * var(--u));
 }
-/* The seeker's wrapper exists to catch pointerdown/up around the Slider (it
-   pauses playback for the length of a drag), so it's the flex child now and
-   has to pass its own sizing through to the track inside it. */
-.hero-seek {
+.mock-label {
+  flex: none;
+  width: 22%;
+  height: calc(1.1 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--thumb-mid);
+}
+.mock-track {
   flex: 1;
-  min-width: 0;
+  height: calc(1.8 * var(--u));
+  overflow: hidden;
+  border-radius: calc(1 * var(--u));
+  background: var(--thumb-soft);
 }
-.hero-seek > .slider-row {
-  margin: 0;
+.mock-track b {
+  display: block;
+  height: 100%;
+  background: var(--thumb-strong);
 }
-.hero-transport > .switch-row {
-  flex: none;
-  padding: 0;
+.mock-switch {
+  /* The kit's Switch to scale (56×22, a 24×16 pill knob inset 3px), on. */
+  position: relative;
+  width: calc(7 * var(--u));
+  height: calc(2.75 * var(--u));
+  margin-left: auto;
+  border-radius: calc(99 * var(--u));
+  background: var(--thumb-strong);
 }
-/* The round play button is Pillotalk Studio's 31px circle (plates.css's icon
-   buttons; the hero doesn't wear the plate theme) — and flex mustn't squeeze
-   it when the seeker beside it asks for room. */
-.hero-transport > .pp-round-btn {
-  flex: none;
-  width: 31px;
-  height: 31px;
+.mock-switch::after {
+  content: '';
+  position: absolute;
+  top: calc(0.375 * var(--u));
+  right: calc(0.375 * var(--u));
+  width: calc(3 * var(--u));
+  height: calc(2 * var(--u));
+  border-radius: calc(99 * var(--u));
+  background: var(--thumb-plate);
 }
 
-/* Tagline + supporting line, centred under the controls. */
+/* A row's mini segmented control and row of round buttons, pushed right. */
+.mock-mini-seg,
+.mock-dots {
+  display: flex;
+  margin-left: auto;
+}
+.mock-mini-seg {
+  gap: calc(0.4 * var(--u));
+  padding: calc(0.4 * var(--u));
+  border-radius: calc(99 * var(--u));
+  background: var(--thumb-soft);
+}
+.mock-mini-seg i {
+  width: calc(4 * var(--u));
+  height: calc(2.2 * var(--u));
+  border-radius: calc(99 * var(--u));
+}
+.mock-mini-seg i.is-on {
+  background: var(--thumb-plate);
+}
+.mock-dots {
+  gap: calc(0.9 * var(--u));
+}
+.mock-dots i {
+  width: calc(3 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--thumb-plate);
+}
+.mock-dots i.is-on {
+  background: var(--thumb-strong);
+}
+
+/* A 2×5 platter, stood on end: a tray of round buttons two across and five
+   down, one lit. The tray's corners are concentric with its corner buttons:
+   their radius (half a button) plus the padding around them, whatever the
+   column count. */
+.mock-platter {
+  --w: calc(11 * var(--u));
+  --pad: calc(1.2 * var(--u));
+  --tile-gap: calc(1 * var(--u));
+  --cols: 2;
+  width: var(--w);
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: var(--tile-gap);
+  padding: var(--pad);
+  border-radius: calc((var(--w) - 2 * var(--pad) - (var(--cols) - 1) * var(--tile-gap)) / var(--cols) / 2 + var(--pad));
+}
+/* Laid flat: five across and two down. */
+.mock-platter.is-wide {
+  --w: calc(25 * var(--u));
+  --cols: 5;
+}
+.mock-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--thumb-plate);
+}
+.mock-tile i {
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--thumb-mid);
+}
+.mock-tile.is-on {
+  background: var(--thumb-strong);
+}
+.mock-tile.is-on i {
+  background: var(--thumb-plate);
+}
+
+/* A capsule of three dials, in front of the panels. */
+.mock-gauges {
+  width: calc(38 * var(--u));
+  justify-content: space-between;
+  gap: calc(1.6 * var(--u));
+  /* A capsule: the ends round off concentric with the outer dials. */
+  padding: calc(1.6 * var(--u));
+  border-radius: calc(99 * var(--u));
+  z-index: 2;
+}
+.mock-gauge {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+}
+.mock-gauge path {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.mock-gauge-track { stroke: var(--thumb-soft); }
+.mock-gauge-fill  { stroke: var(--thumb-strong); }
+.mock-gauge-hub   { fill: var(--thumb-ink); }
+
+/* A toolbar: a pill of icon buttons, a divider and a text button. */
+.mock-toolbar {
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(1.8 * var(--u));
+  border-radius: calc(99 * var(--u));
+  z-index: 1;
+}
+.mock-toolbar i {
+  width: calc(4.4 * var(--u));
+  height: calc(4.4 * var(--u));
+  border-radius: 50%;
+  background: var(--thumb-plate);
+}
+.mock-toolbar i.is-on {
+  background: var(--thumb-strong);
+}
+.mock-divider {
+  width: calc(0.35 * var(--u));
+  height: calc(3.2 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--thumb-soft);
+}
+.mock-text {
+  width: calc(11 * var(--u));
+  height: calc(4.4 * var(--u));
+  border-radius: calc(99 * var(--u));
+  background: var(--thumb-plate);
+}
+
+/* A segmented control: a capsule of segments, one raised. */
+.mock-seg {
+  align-items: center;
+  gap: calc(0.6 * var(--u));
+  padding: calc(0.8 * var(--u));
+  border-radius: calc(99 * var(--u));
+}
+.mock-seg i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(7 * var(--u));
+  height: calc(4.4 * var(--u));
+  border-radius: calc(99 * var(--u));
+}
+.mock-seg i::after {
+  content: '';
+  width: 50%;
+  height: calc(1 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--thumb-mid);
+}
+.mock-seg i.is-on {
+  background: var(--thumb-plate);
+}
+
+/* A list: rows of a dot and a line, one selected. */
+.mock-list {
+  width: calc(26 * var(--u));
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+  padding: calc(1.8 * var(--u));
+}
+.mock-item {
+  display: flex;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.2 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+}
+.mock-item.is-on {
+  background: var(--thumb-plate);
+}
+.mock-item i {
+  flex: none;
+  width: calc(2 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--thumb-mid);
+}
+.mock-item span {
+  height: calc(1.1 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--thumb-mid);
+}
+
+/* An app icon: a squircle tile with a glyph in the strong tone. */
+.mock-icon {
+  align-items: center;
+  justify-content: center;
+  width: calc(8 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 30%;
+  color: var(--thumb-strong);
+}
+.mock-icon svg {
+  display: block;
+  width: 52%;
+  height: 52%;
+}
+
+/* The headline: large, under the pill and over the cloud's nearest panels. */
 .hero-tagline {
-  max-width: 30ch;
-  margin: 30px 0 0;
+  position: relative;
+  max-width: 17ch;
+  margin: 22px 0 0;
   font-family: var(--doc-font-display);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  font-size: 60px;
+  font-weight: 700;
+  line-height: 1.16;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
   text-align: center;
   color: var(--doc-heading);
+}
+/* The wordmark pill's sticky track: no height of its own, so it takes no
+   room from the hero, and running the whole home page, so the pill stays at
+   the top of the window until the footer. Its natural place is the top of
+   the home page, so the pill steps up from it to the window's top edge
+   (--eyebrow-y), and the track sticks that much lower to hold it there. */
+.hero-eyebrow-bar {
+  position: sticky;
+  top: calc(max(12px, env(safe-area-inset-top)) - var(--eyebrow-y));
+  /* Over the hero and the catalog cards scrolling under it. */
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  height: 0;
 }
 /* The wordmark and release on a frosted pill over the headline — the
    sidebar's brand pill, a size up. */
 .hero-eyebrow {
+  flex: none;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 12px 0 0;
-  padding: 7px 8px 7px 16px;
+  height: var(--eyebrow-h);
+  margin: var(--eyebrow-y) 0 0;
+  padding: 10px 10px 10px 22px;
+  gap: 12px;
+  white-space: nowrap;
   border-radius: var(--doc-radius-pill);
-  background: color-mix(in srgb, var(--doc-surface) 78%, transparent);
-  backdrop-filter: blur(16px);
+  /* Thin enough that the blur reads: what scrolls under it once it sticks
+     shows through as soft colour, the saturate keeping it from going grey. */
+  background: color-mix(in srgb, var(--doc-surface) 55%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6) brightness(1.2);
+  backdrop-filter: blur(20px) saturate(1.6) brightness(1.2);
   border: 1px solid var(--doc-border-quiet);
+  box-shadow: var(--hero-shadow);
+}
+/* Over the hero the wordmark sits bare on the cloud's clear middle; the
+   capsule fades in only once the pill sticks over the page scrolling by. */
+.hero-eyebrow-bar:not(.is-stuck) .hero-eyebrow {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-eyebrow {
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      box-shadow 200ms ease,
+      -webkit-backdrop-filter 200ms ease,
+      backdrop-filter 200ms ease;
+  }
+}
+/* Dark, the frosted surface is barely off the page, so the wordmark pills,
+   the drawer toggle and the sidebar card lift to the lighter gradient stop
+   with a full-strength hairline and a lit top edge. */
+@media (prefers-color-scheme: dark) {
+  .brand.is-pill,
+  .docs-menu-btn,
+  .hero-eyebrow {
+    background: color-mix(in srgb, var(--doc-grad-light) 88%, transparent);
+    border-color: var(--doc-border);
+    box-shadow:
+      inset 0 1px 0 hsl(var(--doc-hue-neutral) 40% 90% / 0.08),
+      0 8px 20px -8px hsl(var(--doc-hue-neutral) 55% 2% / 0.6);
+  }
+  @media (hover: hover) {
+    .brand.is-pill:hover {
+      background: color-mix(in srgb, var(--doc-text) 8%, var(--doc-grad-light));
+    }
+  }
+  /* The card takes the fill, hairline and lit edge but keeps its own drop
+     shadow (none on wide, where .sidebar's 16px inset would clip it; the
+     narrow drawer's is added with the rest of its rules further down). */
+  .sidebar-container {
+    background: color-mix(in srgb, var(--doc-grad-light) 88%, transparent);
+    border-color: var(--doc-border);
+    box-shadow: inset 0 1px 0 hsl(var(--doc-hue-neutral) 40% 90% / 0.08);
+  }
+  /* The hero's pill keeps its glass thinner than the others, so the page
+     scrolling under it shows through the blur. */
+  .hero-eyebrow {
+    background: color-mix(in srgb, var(--doc-grad-light) 62%, transparent);
+  }
+  /* The release badges brighten to match: a stronger accent wash and
+     lettering. */
+  .hero-eyebrow .hero-eyebrow-version {
+    background: color-mix(in srgb, var(--doc-accent) 32%, var(--doc-grad-light));
+    color: hsl(var(--doc-hue-accent) 90% 88%);
+  }
+  .brand-badge {
+    color: hsl(var(--doc-hue-accent) 90% 84%);
+  }
 }
 .hero-eyebrow .brand-name {
-  font-size: 17px;
+  font-size: 24px;
 }
 .hero-eyebrow-version {
-  padding: 3px 8px;
+  padding: 5px 11px;
   border-radius: var(--doc-radius-pill);
   background: var(--doc-accent-dim);
   font-family: var(--doc-font-mono);
-  font-size: 11px;
+  font-size: 14px;
   color: var(--doc-accent);
 }
 
-/* With the bench hidden the tagline is the hero itself: a large headline. */
-.hero-tagline.is-headline {
-  max-width: 16ch;
-  margin-top: 28px;
-  font-size: clamp(36px, 6vw, 60px);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+/* The headline steps down at fixed widths rather than scaling with the
+   window, so it holds still while a window is resized and only jumps a size
+   at each break. Every step keeps it to two lines: "A compact, stylish /
+   component library". */
+@media (max-width: 1000px) { .hero-tagline { font-size: 52px; } }
+@media (max-width: 760px)  { .hero-tagline { font-size: 44px; } }
+@media (max-width: 480px)  { .hero-tagline { font-size: 40px; } }
+@media (max-width: 430px)  { .hero-tagline { font-size: 37px; } }
+@media (max-width: 390px)  { .hero-tagline { font-size: 35px; } }
+@media (max-width: 374px)  { .hero-tagline { font-size: 33px; } }
+@media (max-width: 359px)  { .hero-tagline { font-size: 29px; } }
+/* Each jump eases to the new size instead of snapping. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-tagline {
+    transition:
+      font-size 320ms cubic-bezier(0.16, 1, 0.3, 1),
+      margin-top 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
-.hero-tagline.is-headline + .hero-sub {
-  margin-top: 20px;
-  font-size: 17px;
+/* Narrow, the supporting line scales down with the headline, a little over
+   a quarter of its size. The pill keeps its one size. */
+@media (max-width: 560px) {
+  /* No panels fit beside the text this narrow, so the cloud's top room goes. */
+  .home {
+    --hero-pill-pad: 12px;
+  }
+  /* A clear step down from the pill, now that it rides at the top. */
+  .hero-tagline {
+    max-width: none;
+    margin-top: 36px;
+  }
+  .hero-sub {
+    max-width: 32ch;
+    font-size: 15px;
+    text-wrap: balance;
+  }
 }
 .hero-sub {
+  position: relative;
   max-width: 40ch;
-  margin: 10px 0 0;
-  font-size: 15px;
+  margin: 14px 0 0;
+  font-size: 17px;
   line-height: 1.55;
   text-align: center;
   color: var(--doc-quiet);
 }
 
 /* ---- Install line (the poster's foot) ----
-   The component pages' copyable import capsule, holding the install command,
-   with the version beside it. Wraps under it on a phone. */
+   The component pages' copyable import capsule, holding the install command. */
 .hero-install {
+  /* Over the backdrop, which runs down behind it. */
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 10px 12px;
-  margin-top: 26px;
+  margin-top: 18px;
 }
-.hero-version {
-  font-family: var(--doc-font-mono);
-  font-size: 13px;
-  color: var(--doc-quiet);
-}
-
 /* ---- Component index (a parts catalog, one cell per family) ----
    The catalog is a grid of families — Buttons, Choices, Values … — each cell a
    recessed well holding that family's cards, so the plates read as parts
@@ -1380,15 +1867,63 @@ a:focus-visible {
   margin: 0 0 12px;
   padding-left: 2px;
 }
-/* Fixed-size cards, wrapping as the column narrows — the thumbnails' drawing
-   is tuned at this size, so they never stretch. */
+/* A carousel of fixed-size cards — the thumbnails' drawing is tuned at this
+   size, so they never stretch. The strip bleeds out to the content column's
+   edges (its `--pad-x` plus .blocks' 13px) so a card cut off at the edge says
+   there's more to swipe to, while the padding keeps the first card on the
+   heading's line; the block padding gives the shadows room inside the
+   scroller's clip. */
 .blocks-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 220px);
+  --bleed: calc(var(--pad-x) + 13px);
+  display: flex;
   gap: 14px;
   list-style: none;
-  margin: 0;
-  padding: 0;
+  margin: -12px calc(-1 * var(--bleed)) -24px;
+  padding: 12px var(--bleed) 24px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--bleed);
+  scrollbar-width: none;
+}
+.blocks-list::-webkit-scrollbar { display: none; }
+/* Cards running past an edge fade out across the bleed, a side at a time:
+   the scroll position drives each side's fade from 0 to 1, so the start
+   only fades once scrolled off it and the end clears on reaching it. With
+   nothing to scroll the timeline is inactive and neither side fades. */
+@property --fade-start {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --fade-end {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes blocks-fade {
+  0% { --fade-start: 0; --fade-end: 1; }
+  12% { --fade-start: 1; }
+  88% { --fade-end: 1; }
+  100% { --fade-start: 1; --fade-end: 0; }
+}
+@supports (animation-timeline: scroll()) {
+  .blocks-list {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 calc(var(--bleed) * var(--fade-start)),
+      #000 calc(100% - var(--bleed) * var(--fade-end)),
+      transparent
+    );
+    animation: blocks-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+.blocks-list > li {
+  flex: none;
+  width: 220px;
+  scroll-snap-align: start;
 }
 .block-card {
   display: flex;
@@ -1421,7 +1956,7 @@ a:focus-visible {
     --thumb-mid: hsl(var(--thumb-hue) 26% 56%);
     --thumb-strong: hsl(var(--thumb-hue) 70% 66%);
     --thumb-ink: hsl(var(--thumb-hue) 60% 88%);
-    --thumb-shadow: 0 10px 26px -6px hsl(var(--thumb-hue) 55% 3% / 0.6);
+    --thumb-shadow: 0 10px 26px -6px hsl(var(--thumb-hue) 55% 3% / 0.2);
   }
 }
 .block-name {
@@ -1442,8 +1977,36 @@ a:focus-visible {
   box-shadow: var(--thumb-shadow);
   transition: transform 180ms var(--ease-out), border-color 120ms ease;
 }
-.block-card:hover .thumb {
-  border-color: var(--thumb-ink);
+/* Every frame's backdrop: a grid that fades out toward the middle, so the
+   drawing sits on clear ground. The drawings are positioned, so they paint
+   over it. The grid is centred on a line, which keeps the outermost lines
+   clear of the border on both sides, and it also fades out over the last
+   10px before the rim, so no line runs alongside the border or into the
+   rounded corners. */
+.thumb::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, var(--thumb-soft) 1px, transparent 1px) calc(50% + 7px) 0 / 14px 14px,
+    linear-gradient(to bottom, var(--thumb-soft) 1px, transparent 1px) 0 calc(50% + 7px) / 14px 14px;
+  -webkit-mask:
+    radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 100%),
+    linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 10px), transparent),
+    linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent);
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 100%),
+    linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 10px), transparent),
+    linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent);
+  mask-composite: intersect;
+}
+/* Pointer hover only: a tap on a phone would otherwise leave the dark rim
+   stuck on the card until something else is touched. */
+@media (hover: hover) {
+  .block-card:hover .thumb {
+    border-color: var(--thumb-ink);
+  }
 }
 .block-card:active .thumb {
   transform: scale(0.98);
@@ -1465,18 +2028,7 @@ a:focus-visible {
   justify-content: center;
   gap: 7%;
 }
-/* The splash's backdrop: a grid that fades out toward the middle, so the
-   mark and the actions sit on clear ground. */
-.thumb-splash::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(to right, var(--thumb-soft) 1px, transparent 1px) 0 0 / 14px 14px,
-    linear-gradient(to bottom, var(--thumb-soft) 1px, transparent 1px) 0 0 / 14px 14px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 100%);
-  mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 100%);
-}
+/* The splash's marks sit in the flow, so lift them over the .thumb grid. */
 .thumb-splash > * {
   position: relative;
 }
@@ -1539,11 +2091,6 @@ a:focus-visible {
 /* Command Palette: the sheet dropped near the top of a dimmed window — the
    search capsule, a heading, then rows with a glyph, a label and a keystroke,
    the middle one lit. */
-.thumb-palette {
-  background:
-    linear-gradient(hsl(var(--thumb-hue) 40% 20% / 0.12), hsl(var(--thumb-hue) 40% 20% / 0.12)),
-    linear-gradient(to bottom, var(--thumb-grad-light), var(--thumb-grad-dark));
-}
 .thumb-palette-sheet {
   position: absolute;
   inset: 12% 14% auto;
@@ -1616,11 +2163,13 @@ a:focus-visible {
 .thumb-palette-row:nth-child(4) :is(i, span, b) { background: var(--thumb-plate); }
 .thumb-palette-row:nth-child(4) b { opacity: 0.7; }
 
-/* Timeline Dock: a keyed ball on the stage over the dock plate — transport,
-   ruler and playhead, and a lane of keys per group. */
+/* Timeline Dock: the dock plate centred in the frame — transport, ruler and
+   playhead, and a lane of keys per group. */
 .thumb-timeline-dock {
   position: absolute;
-  inset: auto 5% 7%;
+  /* The palette sheet's width, so the two block cards match. */
+  inset: 50% 14% auto;
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1691,26 +2240,6 @@ a:focus-visible {
   height: 5px;
   background: var(--thumb-ink);
   transform: translate(-50%, -50%) rotate(45deg);
-}
-
-/* The stage above the dock: the space the dock leaves, with the scene
-   centred in it. */
-.thumb-timeline-scene {
-  position: absolute;
-  inset: 5% 8% auto;
-  width: 84%;
-  height: 37%;
-  overflow: visible;
-}
-.thumb-scene-path {
-  fill: none;
-  stroke: var(--thumb-mid);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 4;
-  stroke-linecap: round;
-}
-.thumb-scene-ball {
-  fill: var(--thumb-strong);
 }
 
 /* Experiments: a second, shorter run of cells under the catalog, past a
@@ -1817,6 +2346,71 @@ a:focus-visible {
   outline: 2px solid var(--doc-accent);
   outline-offset: 2px;
 }
+/* The sort pill's popover: the docs' own surface and type, hung under the
+   pill's right edge. */
+.catalog-sort-wrap {
+  position: relative;
+  flex: none;
+}
+.catalog-sort {
+  border: 0;
+  cursor: pointer;
+}
+.catalog-sort-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  --menu-pad: 4px;
+  padding: var(--menu-pad);
+  border-radius: var(--doc-radius-md);
+  background: var(--doc-surface);
+  box-shadow: var(--doc-shadow-panel), inset 0 0 0 1px var(--doc-border-quiet);
+  animation: catalog-sort-in 120ms ease-out;
+}
+@keyframes catalog-sort-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.catalog-sort-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  /* Concentric with the popover: its radius less the padding between. */
+  border-radius: calc(var(--doc-radius-md) - var(--menu-pad));
+  background: none;
+  color: var(--doc-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+}
+.catalog-sort-item[aria-checked='true'] {
+  color: var(--doc-accent);
+  font-weight: 600;
+}
+.catalog-sort-item:focus {
+  outline: none;
+}
+.catalog-sort-item:focus-visible,
+.catalog-sort-item:hover {
+  background: var(--doc-grad-light);
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-sort-menu {
+    animation: none;
+  }
+}
 /* On a phone the description takes the room, and the pill keeps only its
    arrow. */
 @media (max-width: 560px) {
@@ -1912,20 +2506,17 @@ a:focus-visible {
 
 /* ---- Home: tighten the poster's padding on narrow screens. ---- */
 @media (max-width: 560px) {
-  .hero-poster {
-    --hero-top: 40px;
+  .home {
+    /* The content's top padding clears the drawer toggle, which the home
+       page doesn't have, so the hero rises past it: the wordmark pill starts
+       right where it sticks, a header from the first frame. */
+    --hero-top: calc(max(12px, env(safe-area-inset-top)) - var(--pad-top) - var(--hero-pill-pad));
     --hero-x: 24px;
   }
-  /* Too narrow for all three on one line — the seeker would be squeezed to a
-     sliver — so the button and stepper share a line and the seeker runs the
-     full width beneath them. */
-  .hero-transport {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .hero-seek {
-    flex-basis: 100%;
-    order: 1;
+  /* The headline takes just the page's gutter, not the poster's extra inset,
+     so it can stay large on a phone. */
+  .hero-visual {
+    padding-inline: var(--pad-x);
   }
   /* Less room above on a phone; there's no side padding to trim,
      since the example sits flush with the column. */
@@ -1950,7 +2541,8 @@ a:focus-visible {
     margin-left: 0;
   }
   /* The sidebar becomes an off-canvas drawer that slides in over the content;
-     the floating menu button opens it and a scrim (or the button) closes it. */
+     the floating menu button opens it, and the button or a press outside the
+     card closes it. */
   .docs-menu-fab {
     display: flex;
   }
@@ -1959,13 +2551,27 @@ a:focus-visible {
   .sidebar > .brand {
     display: none;
   }
-  .docs-scrim {
-    display: block;
-  }
   /* Same floating card as on wide screens — it just leaves the flow and parks
      off-canvas until the menu button slides it in. */
   .sidebar-container {
     box-shadow: var(--doc-shadow-panel);
+  }
+  /* Dark, it keeps the lit top edge the wide card wears. */
+  @media (prefers-color-scheme: dark) {
+    .sidebar-container {
+      box-shadow:
+        inset 0 1px 0 hsl(var(--doc-hue-neutral) 40% 90% / 0.08),
+        var(--doc-shadow-panel);
+    }
+  }
+  /* Only the card takes presses: the drawer's box runs the window's full
+     height, and iOS Safari paints its bars solid while a box that takes
+     presses sits under them (see the dismissal effect in App.tsx). */
+  .sidebar {
+    pointer-events: none;
+  }
+  .sidebar-container {
+    pointer-events: auto;
   }
   .sidebar {
     z-index: 50;
@@ -1999,7 +2605,7 @@ a:focus-visible {
 
 /* Phone screens: zoom the drawer's menu up so it reads larger and is easier to
    tap. Scoped to the menu content (not the fixed .sidebar box) so the drawer's
-   full-height geometry, slide-in transform, and scrim all stay intact. */
+   full-height geometry and slide-in transform stay intact. */
 @media (max-width: 480px) {
   .sidebar {
     width: min(86vw, 300px);
@@ -2172,4 +2778,3 @@ html.vt-up .sidebar {
   translate: -50% -50%;
   pointer-events: none;
 }
-

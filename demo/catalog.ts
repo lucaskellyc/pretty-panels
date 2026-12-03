@@ -50,8 +50,8 @@ import {
  *  both views label by family alone. Ordered by flow rather than by name: the
  *  small parts you touch or read come first, then the ones that hold other
  *  parts, then Blocks — app-level pieces built from the rest, each used
- *  once per app. Components inside a family stay alphabetical, and this order
- *  is the order the sidebar renders. */
+ *  once per app. Components inside a family stay alphabetical (bar a lead
+ *  page, see FAMILY_LEADS), and this order is the order the sidebar renders. */
 export const FAMILIES = [
   'Controls',
   'Inputs',
@@ -263,7 +263,7 @@ export const pages: DocPage[] = [
     slug: 'platter',
     name: 'Platter',
     family: 'Layout',
-    summary: 'A capsule tray holding a row or column of icon and text buttons, on the same quiet ground a standalone button sits on; a lit segment paints the accent. Two modes share the shape: multi for independent actions and toggles, single for one choice out of several.',
+    summary: 'A capsule tray holding a row, column or grid of icon and text buttons, on the same quiet ground a standalone button sits on; a lit segment paints the accent. Two modes share the shape: multi for independent actions and toggles, single for one choice out of several.',
     Example: PlatterExample,
     props: [
       { name: 'items', type: 'PlatterItem[]', required: true, description: 'The segments. Each has an optional icon and/or text, plus disabled and an a11y label. A single tray identifies a segment by value; a multi tray gives each its own onClick and active.' },
@@ -271,7 +271,8 @@ export const pages: DocPage[] = [
       { name: 'value', type: 'string', description: "Single mode only (required there): the selected segment's value. Fully controlled." },
       { name: 'onChange', type: '(value: string) => void', description: "Single mode only (required there). Called with the newly selected segment's value." },
       { name: 'name', type: 'string', description: 'Single mode only. Shared name for the underlying radios. Generated when omitted — pass one only to join a wider native group.' },
-      { name: 'orientation', type: "'horizontal' | 'vertical'", default: "'horizontal'", description: 'Lay the segments in a row or a column.' },
+      { name: 'orientation', type: "'horizontal' | 'vertical'", default: "'horizontal'", description: 'Lay the segments in a row or a column. Ignored when columns is set.' },
+      { name: 'columns', type: 'number', description: 'Lay the segments in a grid this many columns wide, filled row by row \u2014 a toolbelt rather than a strip. Columns size to their widest segment, so icon-only tools stay square.' },
       { name: 'label', type: 'string', description: 'Accessible name for the group.' },
       { name: 'className', type: 'string', description: 'Extra class names on the tray.' },
       { name: 'ref', type: 'Ref<HTMLDivElement>', description: 'Forwarded to the tray, the `role="toolbar"` or `role="radiogroup"` element.' },
@@ -595,7 +596,15 @@ export const pages: DocPage[] = [
 
 /** The families in display order, each holding its pages. Only families with a
  *  page come back, so neither the catalog nor the sidebar prints an empty tray. */
-export const families: { label: Family; items: DocPage[] }[] = FAMILIES.map((label) => ({
-  label,
-  items: pages.filter((p) => p.family === label),
-})).filter((f) => f.items.length > 0);
+/** Pages that lead their family instead of taking their alphabetical place:
+ *  the splash is the first thing an app shows, so it opens Blocks. */
+const FAMILY_LEADS: Partial<Record<Family, string>> = {
+  Blocks: 'splash-screen',
+};
+
+export const families: { label: Family; items: DocPage[] }[] = FAMILIES.map((label) => {
+  const items = pages.filter((p) => p.family === label);
+  const lead = items.findIndex((p) => p.slug === FAMILY_LEADS[label]);
+  if (lead > 0) items.unshift(...items.splice(lead, 1));
+  return { label, items };
+}).filter((f) => f.items.length > 0);
