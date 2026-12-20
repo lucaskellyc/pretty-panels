@@ -578,7 +578,7 @@ function Hero() {
           </p>
         </div>
         <div className="hero-install">
-          <ImportLine code="npm install pretty-panels" lang="sh" label="Copy install command" />
+          <ImportLine code="npm install github:lucaskellyc/pretty-panels" lang="sh" label="Copy install command" />
         </div>
       </div>
     </>
