@@ -30,6 +30,28 @@ export function ImportLine({ code, label, lang = 'tsx' }: { code: string; label:
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const ring = useRef<SVGRectElement>(null);
   const [ants, setAnts] = useState({ r: 0, dash: '6 4', period: DASH_PERIOD });
+  const line = useRef<HTMLElement>(null);
+  const [fade, setFade] = useState({ start: false, end: false });
+
+  // Fade whichever end has text scrolled out of view, so a line too long for
+  // the capsule trails off instead of being cut.
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const update = () => {
+      const start = el.scrollLeft > 1;
+      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setFade((f) => (f.start === start && f.end === end ? f : { start, end }));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    el.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', update);
+    };
+  }, [code]);
 
   // Fit a whole number of dashes round the capsule, as CopyChip does — its
   // width follows the component's name, so the ring is measured, not fixed.
@@ -68,7 +90,10 @@ export function ImportLine({ code, label, lang = 'tsx' }: { code: string; label:
           {COPY_ICON}
         </IconButton>
       </span>
-      <code className="import-line-code">
+      <code
+        ref={line}
+        className={`import-line-code${fade.start ? ' fade-start' : ''}${fade.end ? ' fade-end' : ''}`}
+      >
         <Tokens lang={lang} src={code} />
       </code>
       <svg className="copy-chip-ants" aria-hidden="true">
