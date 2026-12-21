@@ -602,7 +602,7 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  max-width: 100%;
+  max-width: min(300px, 100%);
   padding: 4px 18px 4px 4px;
   border-radius: var(--doc-radius-pill);
   background: var(--doc-surface-sunken);
@@ -621,7 +621,14 @@ a:focus-visible {
   color: var(--doc-text);
   white-space: pre;
   scrollbar-width: none;
+  --line-fade-start: 0px;
+  --line-fade-end: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--line-fade-start), #000 calc(100% - var(--line-fade-end)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--line-fade-start), #000 calc(100% - var(--line-fade-end)), transparent);
 }
+/* Set by ImportLine on whichever end has text scrolled out of view. */
+.import-line-code.fade-start { --line-fade-start: 28px; }
+.import-line-code.fade-end { --line-fade-end: 28px; }
 /* The button's wrapper is what the ring's hover keys off. */
 .import-line-btn {
   display: grid;
