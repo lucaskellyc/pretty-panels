@@ -138,11 +138,14 @@
    sub-header lines under them and the sidebar stay out of it — they're chrome
    to navigate by, not text to copy — and so do a prop block's chips (they copy
    on click) and the block itself, so a selection never paints its divider.
-   A description's descendants are listed too, because `*` above sets `none`
-   on each element directly rather than leaving it to inherit. */
+   An import line's text is selectable too, though not its copy button.
+   Descendants are listed too, because `*` above sets `none` on each element
+   directly rather than leaving it to inherit. */
 p:not(.doc-summary, .hero-tagline, .hero-sub),
 .prop-desc,
-.prop-desc * {
+.prop-desc *,
+.import-line-code,
+.import-line-code * {
   -webkit-user-select: text;
   user-select: text;
 }
