@@ -77,11 +77,11 @@ function laneKeys(group: TimelineGroup, tracks: Partial<Record<string, Keyframe[
    on edits and view changes only — never per frame.
    ------------------------------------------------------------------------- */
 
-function PlayButton() {
+function PlayButton({ className }: { className?: string }) {
   const { transport, toggle } = useTimeline();
   const playing = transport.useSelect((s) => s.playing);
   return (
-    <button className="pp-tl-btn" aria-label={playing ? 'Pause' : 'Play'} aria-pressed={playing} title="Play / pause (Space)" onClick={toggle}>
+    <button className={`pp-tl-btn${className ? ` ${className}` : ''}`} aria-label={playing ? 'Pause' : 'Play'} aria-pressed={playing} title="Play / pause (Space)" onClick={toggle}>
       {playing ? <PauseIcon /> : <PlayIcon />}
     </button>
   );
@@ -170,10 +170,17 @@ function Scrubber() {
       if (r.width === 0) return; // expanded: the slot is display: none
       // local: rects are screen px, --reach the bar's own (a CSS zoom on the dock, as a phone layout may set).
       const scale = bar.offsetWidth ? bar.getBoundingClientRect().width / bar.offsetWidth : 1;
-      const prev = end.previousElementSibling;
+      // The last thing showing before `end` — folded, the ⋯ is display: none.
+      let prev = end.previousElementSibling as HTMLElement | null;
+      while (prev && !prev.offsetWidth) prev = prev.previousElementSibling as HTMLElement | null;
       const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
       const from = prev ? prev.getBoundingClientRect().right + gap * scale : bar.getBoundingClientRect().left;
-      slot.style.setProperty('--reach', `${Math.max(0, (r.left - from) / scale)}px`);
+      // The folded dock's play button, when shown, leads the slot in `end`: it
+      // shifts left by the same --reach (set on `end`), so the track starts after it.
+      const lead = slot.previousElementSibling as HTMLElement | null;
+      // Measured off the slot, which never moves: the button's own rect already carries the shift.
+      const left = lead?.offsetWidth ? r.left - (lead.offsetWidth + (parseFloat(getComputedStyle(end).columnGap) || 0)) * scale : r.left;
+      end.style.setProperty('--reach', `${Math.max(0, (left - from) / scale)}px`);
     };
     const sizes = new ResizeObserver(measure);
     sizes.observe(bar);
@@ -584,6 +591,8 @@ function Timeline({
         overflowSide="top"
         end={
           <>
+          {/* Folded, play stays on the bar even once the transport is in the ⋯. */}
+          {collapsed && <PlayButton className="pp-tl-end-play" />}
           <Scrubber />
           <Readout />
           <button

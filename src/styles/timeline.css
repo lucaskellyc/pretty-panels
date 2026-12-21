@@ -221,9 +221,15 @@ body:has(.pp-timeline.is-resizing) * {
 .pp-tl-scrub:hover .pp-tl-scrub-fill,
 .pp-tl-scrub.is-scrubbing .pp-tl-scrub-fill { background: var(--ctl-accent-hover); }
 /* The frame counter, written across the track: frame left, rate right. The
-   bar's own copy steps aside while folded, leaving the timecode capsule; the
-   slot is sized so the two always fit. */
-.pp-timeline.is-collapsed .pp-tl-readout .pp-tl-meta { display: none; }
+   bar's own readout steps aside while folded. */
+.pp-timeline.is-collapsed .pp-tl-readout { display: none; }
+/* local: the folded dock's own play button, in the `end` that never folds —
+   shown only while the transport's copy is folded into the ⋯, so there are
+   never two. Folded, the timecode goes too, leaving room for the fold toggle. */
+.pp-tl-btn.pp-tl-end-play { display: none; }
+.pp-timeline.is-collapsed .pp-tl-bar:not(:has(> .pp-toolbar-item .pp-tl-transport)) .pp-tl-end-play { display: grid; }
+.pp-tl-end-play { position: relative; left: calc(var(--reach, 0px) * -1); }
+.pp-tl-bar .pp-toolbar-end > * { flex: none; }
 .pp-tl-scrub-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-3); color: var(--ctl-text); pointer-events: none; white-space: nowrap; }
 .pp-tl-scrub-text .pp-tl-meta { color: inherit; opacity: 0.7; }
 .pp-tl-scrub-frame { font: var(--type-data); font-size: var(--text-md); font-variant-numeric: tabular-nums; }
@@ -256,6 +262,9 @@ body:has(.pp-timeline.is-resizing) * {
 /* local: the Toolbar's ⋯, at the bar's 31px pill size rather than the kit's
    34px, so it lines up with the buttons beside it. */
 .pp-tl-bar .pp-toolbar-more { width: 31px; height: 31px; }
+/* local: folded, the dock is just play and the scrubber; the ⋯ goes and the
+   scrubber reaches over its place. */
+.pp-timeline.is-collapsed .pp-tl-bar .pp-toolbar-more { display: none; }
 /* local: in the ⋯ sheet a folded button reads as a row — icon and label side
    by side — and the icon-only loop chip gets its word. */
 .pp-tl-sheet-label { display: none; }
