@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 
 /**
  * Fitting content into a box, and the view gestures on top of it — trackpad
@@ -49,6 +49,10 @@ export interface FitView {
   reset: () => void;
   pan: (dx: number, dy: number) => void;
   setView: (view: View) => void;
+  /** Set by the stage: asked on each touch's press whether the stage takes it
+   *  (a finger on a metaball drags the metaball). A taken touch neither pans nor
+   *  pinches, and while one is down no other touch does either. */
+  grab: MutableRefObject<((e: PointerEvent) => boolean) | null>;
 }
 
 export function useFitView(width: number, height: number, under = 0): FitView {
@@ -59,6 +63,7 @@ export function useFitView(width: number, height: number, under = 0): FitView {
   const [fit, setFit] = useState(1);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [view, setViewState] = useState<View>(FIT_VIEW);
+  const grab = useRef<((e: PointerEvent) => boolean) | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -118,8 +123,11 @@ export function useFitView(width: number, height: number, under = 0): FitView {
     const el = ref.current;
     if (!el) return;
     const touches = new Map<number, { x: number; y: number }>();
+    const taken = new Set<number>();
     const down = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.pointerType !== 'touch' || taken.size) return;
+      if (!touches.size && grab.current?.(e)) taken.add(e.pointerId);
+      else touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     };
     const move = (e: PointerEvent) => {
       const t = touches.get(e.pointerId);
@@ -156,7 +164,10 @@ export function useFitView(width: number, height: number, under = 0): FitView {
         };
       });
     };
-    const up = (e: PointerEvent) => touches.delete(e.pointerId);
+    const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      taken.delete(e.pointerId);
+    };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
@@ -190,6 +201,7 @@ export function useFitView(width: number, height: number, under = 0): FitView {
     reset,
     pan,
     setView,
+    grab,
   };
 }
 

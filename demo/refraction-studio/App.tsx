@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { DockPanel, Icon, TimelineDock, type IconName } from '../../src';
-import { ballProp, baseOf, groupsFor, resolveProject, withBase } from './channels';
+import { metaballProp, baseOf, groupsFor, resolveProject, withBase } from './channels';
+import { useHistory } from '../history';
+import { HistoryButtons } from '../HistoryButtons';
 import { readClip, savedClip, saveClip, type Clip } from './clip';
 import { DOCUMENT_EXTENSION, download, packDocument, unpackDocument } from './document';
 import { forgetImage, readImage, savedImage, saveImage, type Picture } from './image';
 import { readMatte, savedMatte, saveMatte, type Matte } from './matte';
-import { createProject, MAX_BALLS, newBall, type Project } from './model';
+import { createProject, MAX_METABALLS, migrateProject, newMetaball, type Project } from './model';
 import { CompositionPanel, fillPatch, GlassPanel } from './Panels';
 import { sampleAnim, sampleProject } from './sample';
 import { Splash } from './Splash';
@@ -53,9 +55,9 @@ const DockIcon = ({ name }: { name: IconName }) => (
 /** The saved document, or null when there is none this build can read. */
 function savedProject(): Project | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(PROJECT_KEY) ?? 'null');
+    const saved = migrateProject(JSON.parse(localStorage.getItem(PROJECT_KEY) ?? 'null'));
     // Before the shadow had its own distance, the glass's lift set it.
-    if (Array.isArray(saved?.balls)) return { ...createProject(), shadowDistance: Math.round(10 + (saved.gap ?? 60) * 0.35), ...saved };
+    if (Array.isArray(saved?.metaballs)) return { ...createProject(), shadowDistance: Math.round(10 + (saved.gap ?? 60) * 0.35), ...saved };
   } catch {
     /* storage unavailable or corrupt: start fresh */
   }
@@ -104,8 +106,8 @@ export function App() {
     setLanding(true);
   };
 
-  // Space plays and pauses; Delete removes the selected ball. Either typed in
-  // a field is left be.
+  // Space plays and pauses; Delete removes the selected metaball. Either typed in
+  // a field is left be. ⌘Z and ⇧⌘Z are the history's (below).
   useEffect(() => {
     if (landing) return;
     const onKey = (e: KeyboardEvent) => {
@@ -113,7 +115,7 @@ export function App() {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !(e.target as HTMLElement).closest('.pp-timeline')) {
         e.preventDefault();
-        removeBall(selected);
+        removeMetaball(selected);
         return;
       }
       if (e.code !== 'Space') return;
@@ -148,34 +150,47 @@ export function App() {
 
   const groups = useMemo(() => groupsFor(project, doc.tracks, selected), [project, doc.tracks, selected]);
 
+  // ---- undo -----------------------------------------------------------------
+
+  // The document and its keys, as one history; the picked files aren't in it.
+  const history = useHistory(
+    { project, tracks: doc.tracks },
+    (s) => {
+      setProject((projectRef.current = s.project));
+      timeline.anim.set({ doc: { ...timeline.anim.get().doc, tracks: s.tracks } });
+      setSelected((id) => (id && s.project.metaballs.some((b) => b.id === id) ? id : null));
+    },
+    !landing,
+  );
+
   // ---- edits ----------------------------------------------------------------
 
   const edit = (patch: Partial<Project>) => setProject((p) => (projectRef.current = { ...p, ...patch }));
 
-  const addBall = (x?: number, y?: number) => {
+  const addMetaball = (x?: number, y?: number) => {
     const p = projectRef.current;
-    if (p.balls.length >= MAX_BALLS) return;
-    const ball = newBall(p, x, y);
-    edit({ balls: [...p.balls, ball] });
-    setSelected(ball.id);
+    if (p.metaballs.length >= MAX_METABALLS) return;
+    const metaball = newMetaball(p, x, y);
+    edit({ metaballs: [...p.metaballs, metaball] });
+    setSelected(metaball.id);
   };
 
-  /** A ball's keyframes go with it. */
-  const removeBall = (id: string) => {
+  /** A metaball's keyframes go with it. */
+  const removeMetaball = (id: string) => {
     const { doc } = timeline.anim.get();
     const tracks = Object.fromEntries(Object.entries(doc.tracks).filter(([k]) => !k.endsWith(`:${id}`)));
     timeline.anim.set({ doc: { ...doc, tracks } });
-    edit({ balls: projectRef.current.balls.filter((b) => b.id !== id) });
+    edit({ metaballs: projectRef.current.metaballs.filter((b) => b.id !== id) });
     setSelected(null);
   };
 
   /** A stage drag: both coordinates as one undo step, keyed if armed. */
-  const moveBall = (id: string, x: number, y: number) => {
+  const moveMetaball = (id: string, x: number, y: number) => {
     if (locked.includes(id)) return;
-    timeline.setValues([[ballProp('x', id), x], [ballProp('y', id), y]], `drag:${id}`);
+    timeline.setValues([[metaballProp('x', id), x], [metaballProp('y', id), y]], `drag:${id}`);
   };
-  const resizeBall = (id: string, r: number) => {
-    if (!locked.includes(id)) timeline.setValue(ballProp('r', id), Math.min(500, Math.max(8, r)));
+  const resizeMetaball = (id: string, r: number) => {
+    if (!locked.includes(id)) timeline.setValue(metaballProp('r', id), Math.min(500, Math.max(8, r)));
   };
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -254,7 +269,7 @@ export function App() {
     try {
       const { matte, trimmed } = await readMatte(file, (done) => setMatteNote(`Reading matte… ${Math.round(done * 100)}%`));
       setMatte(matte);
-      if (projectRef.current.glassSource === 'balls') edit({ glassSource: 'matte' });
+      if (projectRef.current.glassSource === 'metaballs') edit({ glassSource: 'matte' });
       fitToClip(matte.count);
       const notes = [trimmed && `Only the first ${MAX_SECONDS} seconds are used.`];
       setMatteNote(notes.filter(Boolean).join(' '));
@@ -277,6 +292,7 @@ export function App() {
    *  motion, unless the system asks for less of it. */
   const startWith = (next: Project, anim: ReturnType<typeof sampleAnim> = { tracks: {}, duration: 6 }) => {
     docName.current = 'Untitled';
+    history.reset();
     setProject((projectRef.current = next));
     timeline.replace(anim);
     timeline.setWork({ in: 0, out: anim.duration });
@@ -285,7 +301,7 @@ export function App() {
     setLanding(false);
     fitView.reset();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (next.balls.length && !timeline.transport.get().playing) timeline.toggle();
+    if (next.metaballs.length && !timeline.transport.get().playing) timeline.toggle();
   };
 
   // ---- documents ------------------------------------------------------------
@@ -327,6 +343,7 @@ export function App() {
       const next = await unpackDocument(file);
       if ((!landing || canResume) && !window.confirm('Open this document? The work you have now will be replaced.')) return;
       docName.current = file.name.replace(/\.[^.]*$/, '') || 'Untitled';
+      history.reset();
       setProject((projectRef.current = next.project));
       timeline.replace(next.anim);
       timeline.setWork(next.work);
@@ -393,9 +410,17 @@ export function App() {
           fitView={fitView}
           selected={selected}
           onSelect={setSelected}
-          onMove={moveBall}
-          onResize={resizeBall}
-          onAdd={addBall}
+          onMove={moveMetaball}
+          onResize={resizeMetaball}
+          onAdd={addMetaball}
+        />
+
+        {/* Undo | redo, a plate of its own in the row the rolled-up circles
+            sit in: centred between the two columns, or compact on the stage. */}
+        <HistoryButtons
+          history={history}
+          className="st-history"
+          style={compact ? undefined : ({ '--history-offset': `${(LEFT_W - RIGHT_W) / 2}px` } as CSSProperties)}
         />
 
         <div className={`st-dock is-left${columnClass}`} style={{ width: phone ? phoneW : LEFT_W }}>
@@ -419,7 +444,7 @@ export function App() {
               clipBusy={clipBusy}
               edit={edit}
               onPick={setSelected}
-              onAdd={() => addBall()}
+              onAdd={() => addMetaball()}
               onImage={() => fileRef.current?.click()}
               onVideo={() => videoRef.current?.click()}
               fileBusy={fileBusy}
@@ -444,10 +469,11 @@ export function App() {
               shown={shown}
               selected={selected}
               matteName={matte?.name ?? ''}
+              matteFrames={matte?.count ?? 0}
               matteNote={matteNote}
               matteBusy={matteBusy}
               edit={edit}
-              onDelete={removeBall}
+              onDelete={removeMetaball}
               onMatte={() => matteRef.current?.click()}
             />
           </DockPanel>

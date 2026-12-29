@@ -10,6 +10,8 @@ import { DOCK_W, Dock, DockIcon } from './Dock';
 import type { EditMessage, PreviewSettings } from './types';
 import { DOCUMENT_EXTENSION, parseDocument, saveDocument } from './document';
 import { exportGif } from './gif';
+import { useHistory } from '../history';
+import { HistoryButtons } from '../HistoryButtons';
 import { exportLottie } from './lottie';
 import { Outliner } from './Outliner';
 import { Splash } from './Splash';
@@ -125,8 +127,8 @@ export function App() {
   const [gifProgress, setGifProgress] = useState<number | null>(null);
   const onCanvas = studioView === 'canvas';
 
-  // Space plays and pauses the canvas — the one shortcut the page takes, and
-  // only on the tab built for watching. Typing a space in a field is left be.
+  // Space plays and pauses the canvas — the page's one shortcut besides the
+  // history's ⌘Z, and only on the tab built for watching. Typing a space in a field is left be.
   useEffect(() => {
     if (!onCanvas) return;
     const onKey = (e: KeyboardEvent) => {
@@ -181,6 +183,18 @@ export function App() {
     [project, animState],
   );
 
+  // ---- undo -----------------------------------------------------------------
+
+  // The font and its keys, as one history. The canvas's text and frame are
+  // the reader's, like the view, and stay out of it.
+  const history = useHistory(
+    { project, tracks: animState.doc.tracks },
+    (s) => {
+      setProject((projectRef.current = s.project));
+      anim.set({ doc: { ...anim.get().doc, tracks: s.tracks } });
+    },
+    !landing,
+  );
 
   // The sheet is laid out at the playhead, so an animated width moves its
   // neighbours; it is fitted by the static one, so playback doesn't zoom.
@@ -308,6 +322,7 @@ export function App() {
   /** Replaces the project whole — glyphs, parameters and keys — and leaves the
    *  landing page. The canvas's text and frame are the reader's, so they stay. */
   const startWith = (next: FontProject) => {
+    history.reset();
     setProject(next);
     anim.set({ doc: { ...anim.get().doc, tracks: {} }, muted: [], locked: [] });
     setChar(null);
@@ -377,6 +392,7 @@ export function App() {
     }
     if (!landing && drawnCount > 0 && !window.confirm('Open this document? The font you have now will be replaced.'))
       return;
+    history.reset();
     setProject((projectRef.current = doc.project));
     replaceAnim(doc.anim);
     setCanvas(doc.canvas);
@@ -495,20 +511,23 @@ export function App() {
           </DockPanel>
         </div>
 
-        {/* The view switcher, a plate of its own in the row the rolled-up
-            circles sit in: centred between the two columns, or compact (when
-            they open one at a time) on the stage. */}
+        {/* The view switcher and undo | redo, plates of their own in the row
+            the rolled-up circles sit in: centred between the two columns, or
+            compact (when they open one at a time) on the stage. */}
         <div
-          className="pt-views plate-capsule"
+          className={`pt-topbar${phone ? ' is-phone' : ''}`}
           style={compact ? undefined : ({ '--views-offset': `${(SIDEBAR_W - DOCK_W) / 2}px` } as CSSProperties)}
         >
-          <Platter
-            mode="single"
-            label="View"
-            items={VIEW_ITEMS}
-            value={studioView}
-            onChange={(v) => setStudioView(v as StudioView)}
-          />
+          <div className="pt-views plate-capsule">
+            <Platter
+              mode="single"
+              label="View"
+              items={VIEW_ITEMS}
+              value={studioView}
+              onChange={(v) => setStudioView(v as StudioView)}
+            />
+          </div>
+          <HistoryButtons history={history} className="pt-views" />
         </div>
 
         <Dock

@@ -1797,6 +1797,9 @@ a:focus-visible {
   justify-content: center;
   gap: 10px 12px;
   margin-top: 18px;
+  /* Centred in the poster's column, it would otherwise take the command's
+     full unwrapped width and push the page wider than a phone. */
+  max-width: 100%;
 }
 /* ---- Component index (a parts catalog, one cell per family) ----
    The catalog is a grid of families — Buttons, Choices, Values … — each cell a

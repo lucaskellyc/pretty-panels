@@ -457,22 +457,33 @@ body {
   left: max(var(--space-3), env(safe-area-inset-left));
 }
 
-/* ---- View switcher ---------------------------------------------------------
-   Glyphs | Canvas, on a capsule of its own floating at the top of the stage
-   (the plate theme's .plate-capsule, round the kit's Platter), as tall as a
-   rolled-up plate's circle so the row lines up. Centred in the gap between
-   the columns (App offsets it by half their difference), or compact, on the
-   stage. (Under .pt-app to outrank the capsule's own padding.) */
-.pt-app .pt-views {
+/* ---- View switcher and undo | redo ------------------------------------------
+   Glyphs | Canvas, and the history beside it, each on a capsule of its own
+   floating at the top of the stage (the plate theme's .plate-capsule, round
+   the kit's Platter), as tall as a rolled-up plate's circle so the row lines
+   up. The pair is centred in the gap between the columns (App offsets it by
+   half their difference), or compact, on the stage. (Under .pt-app to
+   outrank the capsule's own padding.) */
+.pt-topbar {
   position: absolute;
   top: var(--space-3);
   left: calc(50% + var(--views-offset, 0px));
   z-index: 2;
+  display: flex;
+  gap: var(--space-2);
+  translate: -50% 0;
+  transition: top var(--dur-slow) var(--ease-out);
+}
+/* A phone's row has no room for both between the circles: the history
+   stacks under the switcher. */
+.pt-topbar.is-phone {
+  flex-direction: column;
+  align-items: center;
+}
+.pt-app .pt-views {
   height: 48px;
   /* The tray's own padding does the inset, keeping it a dock circle tall. */
   padding: 0 var(--space-1);
-  translate: -50% 0;
-  transition: top var(--dur-slow) var(--ease-out);
 }
 
 /* ---- Phone zoom ------------------------------------------------------------
@@ -480,7 +491,7 @@ body {
    App sets --pt-zoom on the root — so their text reads and their controls take
    a finger. The stage is left at 1: it has its own pinch. */
 .pt-dock,
-.pt-views,
+.pt-topbar,
 .pp-timeline {
   zoom: var(--pt-zoom, 1);
 }

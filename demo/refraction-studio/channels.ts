@@ -1,11 +1,11 @@
 import { sampleTrack, type Keyframe } from '../../src';
-import type { Ball, Project } from './model';
+import type { Metaball, Project } from './model';
 
 /**
  * Which document values the timeline can key. A document-wide channel is the
- * field's own name; a ball's is `field:ballId`, so the two never collide.
+ * field's own name; a metaball's is `field:metaballId`, so the two never collide.
  */
-export type BallField = 'x' | 'y' | 'r' | 'wander';
+export type MetaballField = 'x' | 'y' | 'r' | 'wander';
 export type DocField =
   | 'bgScale' | 'bgLine' | 'bgAngle' | 'bgShift' | 'bgBlur' | 'bgDim'
   | 'goo' | 'drift' | 'waveHeight' | 'waveLength'
@@ -15,7 +15,7 @@ export type DocField =
   | 'stroke' | 'strokeTaper' | 'strokeLength' | 'strokeCorner'
   | 'highlightWidth' | 'highlightInset' | 'highlightLength'
   | 'innerShadow' | 'innerShadowBlur' | 'innerShadowDistance';
-export type AnimProp = DocField | `${BallField}:${string}`;
+export type AnimProp = DocField | `${MetaballField}:${string}`;
 
 export interface Channel {
   label: string;
@@ -68,14 +68,14 @@ export const DOC_CHANNELS: Record<DocField, Channel> = {
   innerShadowBlur: { label: 'Inner shadow blur', min: 0, max: 200, step: 1, format: px },
   innerShadowDistance: { label: 'Inner shadow distance', min: 0, max: 200, step: 1, format: px },
 };
-export const BALL_CHANNELS: Record<BallField, Channel> = {
+export const METABALL_CHANNELS: Record<MetaballField, Channel> = {
   x: { label: 'X', min: -1200, max: 1200, step: 1, format: px },
   y: { label: 'Y', min: -1200, max: 1200, step: 1, format: px },
   r: { label: 'Size', min: 0, max: 500, step: 1, format: px },
   wander: { label: 'Drift', min: 0, max: 3, step: 0.01, format: pct },
 };
 
-export const ballProp = (field: BallField, id: string): AnimProp => `${field}:${id}`;
+export const metaballProp = (field: MetaballField, id: string): AnimProp => `${field}:${id}`;
 
 const parse = (prop: string): { field: string; id: string | null } => {
   const at = prop.indexOf(':');
@@ -85,12 +85,12 @@ const parse = (prop: string): { field: string; id: string | null } => {
 /** Whether a saved track's name is still a channel (an older build's is dropped). */
 export function isAnimProp(prop: string): prop is AnimProp {
   const { field, id } = parse(prop);
-  return Object.prototype.hasOwnProperty.call(id === null ? DOC_CHANNELS : BALL_CHANNELS, field);
+  return Object.prototype.hasOwnProperty.call(id === null ? DOC_CHANNELS : METABALL_CHANNELS, field);
 }
 
 export function channelOf(prop: AnimProp): Channel {
   const { field, id } = parse(prop);
-  return id === null ? DOC_CHANNELS[field as DocField] : BALL_CHANNELS[field as BallField];
+  return id === null ? DOC_CHANNELS[field as DocField] : METABALL_CHANNELS[field as MetaballField];
 }
 
 /* ---- Base values: the document's own fields ------------------------------- */
@@ -98,13 +98,13 @@ export function channelOf(prop: AnimProp): Channel {
 export function baseOf(p: Project, prop: AnimProp): number {
   const { field, id } = parse(prop);
   if (id === null) return p[field as DocField];
-  return p.balls.find((b) => b.id === id)?.[field as BallField] ?? 0;
+  return p.metaballs.find((b) => b.id === id)?.[field as MetaballField] ?? 0;
 }
 
 export function withBase(p: Project, prop: AnimProp, v: number): Project {
   const { field, id } = parse(prop);
   if (id === null) return { ...p, [field]: v };
-  return { ...p, balls: p.balls.map((b): Ball => (b.id === id ? { ...b, [field]: v } : b)) };
+  return { ...p, metaballs: p.metaballs.map((b): Metaball => (b.id === id ? { ...b, [field]: v } : b)) };
 }
 
 /* ---- Timeline rows ---------------------------------------------------------- */
@@ -124,17 +124,17 @@ const DOC_GROUPS: { id: string; name: string; props: DocField[] }[] = [
 export const groupOf = (prop: AnimProp): string =>
   parse(prop).id ?? DOC_GROUPS.find((g) => (g.props as string[]).includes(prop))!.id;
 
-/** The document's rows, plus one for each ball that is animated or selected. */
+/** The document's rows, plus one for each metaball that is animated or selected. */
 export function groupsFor(p: Project, tracks: Partial<Record<AnimProp, Keyframe[]>>, selected: string | null) {
   const animated = new Set(Object.keys(tracks).map((k) => parse(k).id));
-  const balls = p.balls
+  const metaballs = p.metaballs
     .filter((b) => b.id === selected || animated.has(b.id))
     .map((b) => ({
       id: b.id,
       name: b.name,
-      props: (Object.keys(BALL_CHANNELS) as BallField[]).map((f) => ballProp(f, b.id)),
+      props: (Object.keys(METABALL_CHANNELS) as MetaballField[]).map((f) => metaballProp(f, b.id)),
     }));
-  return [...balls, ...DOC_GROUPS];
+  return [...metaballs, ...DOC_GROUPS];
 }
 
 /** The document at time `t`: every armed, unmuted channel sampled. */

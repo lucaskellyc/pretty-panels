@@ -9,6 +9,48 @@ well as features, so read the **Changed** notes before bumping a minor.
 
 ## [Unreleased]
 
+## [0.5.1-beta] — 2026-12-29
+
+A `ColorPicker`, a grid `Platter`, and a second app on the kit: Refraction
+Studio. Nothing breaks.
+
+### Added
+
+- **`ColorPicker`.** A control row whose swatch opens a popover: a
+  saturation / brightness pad, a hue strip and a hex field. It works in HSV and
+  keeps that state itself, so a grey or black keeps its hue and saturation as
+  you drag back out of it. Controlled (`value` / `onChange`, `#rrggbb` out;
+  `#rgb` is read too), with `label`, `hint` and `disabled`. The arrows move the
+  pad by 1% and the hue by 1° (Shift for ten times that); in the hex field
+  Enter commits and Escape reverts. Its styles ship in `styles.css`.
+- **`Platter` `columns`.** Lays the segments in a grid filled row by row, each
+  column as wide as its widest segment, so icon-only tools stay square: a
+  toolbelt rather than a strip.
+
+### Changed
+
+- **`TimelineDock` folded.** The collapsed bar drops the timecode capsule and
+  the overflow button, so the fold toggle no longer spills off the plate. A
+  play button rides in the bar's `end` while the transport is folded away,
+  and the scrubber starts after it.
+- Comments and docs spell "color" throughout.
+
+### Docs site
+
+- **Refraction Studio**, a second app built on the kit, is served at
+  `/pretty-panels/refraction-studio/` and linked from Experiments: metaball
+  glass over an image or video, shaped by the metaballs, a matte, or both.
+  A matte can be stretched to loop a set number of times per timeline. Fingers
+  drag metaballs instead of panning.
+- Both studios undo and redo: one history over the document and its keys, a
+  step per gesture, on ⌘Z / ⇧⌘Z and Undo | Redo buttons beside the view
+  switcher.
+- The hero is a bento of mock panels in place of the Lottie motion bench.
+- The install line reads `npm install github:lucaskellyc/pretty-panels`; the
+  import line caps at 300px, fades its overflow, and its text is selectable.
+- The narrow drawer and popovers no longer make iOS Safari paint its bars
+  solid.
+
 ## [0.5.0-beta] — 2026-12-02
 
 Pillotalk Studio's keyframe timeline joins the kit as `TimelineDock`, beside a
@@ -694,7 +736,8 @@ Five new components, and the stylesheet stops reaching for the network.
   `TextButton` and `Platter`, shipped as ESM + CJS bundles with TypeScript types
   and a single extracted stylesheet.
 
-[Unreleased]: https://github.com/lucaskellyc/pretty-panels/compare/v0.5.0-beta...HEAD
+[Unreleased]: https://github.com/lucaskellyc/pretty-panels/compare/v0.5.1-beta...HEAD
+[0.5.1-beta]: https://github.com/lucaskellyc/pretty-panels/compare/v0.5.0-beta...v0.5.1-beta
 [0.5.0-beta]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.3-beta...v0.5.0-beta
 [0.4.3-beta]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.2-alpha...v0.4.3-beta
 [0.4.2-alpha]: https://github.com/lucaskellyc/pretty-panels/compare/v0.4.1-alpha...v0.4.2-alpha

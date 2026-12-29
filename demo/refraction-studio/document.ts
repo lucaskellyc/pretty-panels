@@ -3,7 +3,7 @@ import { isAnimProp, type AnimProp } from './channels';
 import type { Clip } from './clip';
 import { openPicture, type Picture } from './image';
 import { packMatte, unpackMatte, type Matte } from './matte';
-import { createProject, type Project } from './model';
+import { createProject, migrateProject, type Project } from './model';
 
 export const DOCUMENT_EXTENSION = 'refraction';
 
@@ -46,7 +46,7 @@ export async function packDocument(doc: StudioDocument): Promise<Blob> {
     header.clip = { name: clip.name, width: clip.width, height: clip.height, sizes: clip.frames.map((f) => f.size) };
     media.push(...clip.frames);
   }
-  if (matte && project.glassSource !== 'balls') {
+  if (matte && project.glassSource !== 'metaballs') {
     const data = await packMatte(matte);
     header.matte = { name: matte.name, width: matte.width, height: matte.height, count: matte.count, size: data.size };
     media.push(data);
@@ -74,7 +74,8 @@ export async function unpackDocument(file: Blob): Promise<StudioDocument> {
       return part;
     };
     const raw: Header = JSON.parse(await take(new DataView(bytes).getUint32(MAGIC.length, true)).text());
-    if (!Array.isArray(raw.project?.balls)) throw new Error('No project.');
+    raw.project = migrateProject(raw.project);
+    if (!Array.isArray(raw.project?.metaballs)) throw new Error('No project.');
 
     const duration = raw.anim?.duration ?? 6;
     // Another build's channels have nothing to drive here.

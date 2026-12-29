@@ -15,6 +15,13 @@ export interface Matte {
   data: Uint8Array;
 }
 
+/** A matte with `data` kept out of sight of anything walking its keys. React's
+ *  development build lists every changed prop for the Performance panel, and
+ *  would go through the frames byte by byte until the page runs out of memory. */
+function asMatte({ data, ...info }: Matte): Matte {
+  return Object.defineProperty(info, 'data', { value: data, enumerable: false }) as Matte;
+}
+
 /** Room round the picture for the glass to be rounded off in. */
 export const PAD = 16;
 const MAX_SIDE = 512;
@@ -51,7 +58,7 @@ export async function readMatte(file: File, onProgress: (done: number) => void):
     const { read, ...frame } = reader(image.width, image.height, 1);
     read(image, 0);
     image.close();
-    return { matte: { name: file.name, count: 1, ...frame }, trimmed: false };
+    return { matte: asMatte({ name: file.name, count: 1, ...frame }), trimmed: false };
   }
   let frames!: Omit<Matte, 'name' | 'count'>;
   let count = 0;
@@ -65,7 +72,7 @@ export async function readMatte(file: File, onProgress: (done: number) => void):
     },
     onProgress,
   );
-  return { matte: { name: file.name, count, ...frames }, trimmed };
+  return { matte: asMatte({ name: file.name, count, ...frames }), trimmed };
 }
 
 type Through = ReadableWritablePair<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>;
@@ -78,7 +85,7 @@ export const packMatte = (m: Matte): Promise<Blob> =>
 export async function unpackMatte(packed: Omit<Matte, 'data'> & { data: Blob }): Promise<Matte> {
   const data = new Uint8Array(await through(packed.data, new DecompressionStream('gzip')).arrayBuffer());
   if (!data.length || data.length !== packed.width * packed.height * packed.count) throw new Error('Matte incomplete.');
-  return { ...packed, data };
+  return asMatte({ ...packed, data });
 }
 
 /** Whether it was kept, and so will survive a reload. */

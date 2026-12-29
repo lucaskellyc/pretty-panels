@@ -1,9 +1,9 @@
-import type { Ball } from './model';
+import type { Metaball } from './model';
 
 /**
  * Drawn highlights: a bar with round ends on the lit side of every lobe, set in
  * from the edge and bent along it, the way they are drawn by hand. Each is an arc
- * of a circle. A ball's is known outright; a matte's is found on its traced
+ * of a circle. A metaball's is known outright; a matte's is found on its traced
  * outline, wherever that faces the light and bulges towards it, so necks and
  * hollows get none. Sizes fade to nothing rather than switching off, so a lobe
  * can come and go in a moving matte.
@@ -44,13 +44,13 @@ function bar(x: number, y: number, r: number, run: number, deep: number, size: n
   return [x - lx * r, y - ly * r, lx, ly, radius, Math.min(run / 2 / radius, 3), width / 2, 0];
 }
 
-function onBalls(balls: Ball[], look: HighlightLook): number[][] {
+function onMetaballs(metaballs: Metaball[], look: HighlightLook): number[][] {
   const [lx, ly] = look.light;
-  return balls.map((b) => {
+  return metaballs.map((b) => {
     const x = b.x + lx * b.r, y = b.y + ly * b.r;
-    // Its lit edge may be buried in another ball.
+    // Its lit edge may be buried in another metaball.
     let clear = Infinity;
-    for (const o of balls) if (o !== b) clear = Math.min(clear, Math.hypot(x - o.x, y - o.y) - o.r);
+    for (const o of metaballs) if (o !== b) clear = Math.min(clear, Math.hypot(x - o.x, y - o.y) - o.r);
     return bar(x, y, b.r, look.length * b.r, b.r * 2, step(-0.2, 0.05, clear / b.r), look);
   });
 }
@@ -160,11 +160,11 @@ function onOutline(loops: number[][], texel: number, smooth: number, look: Highl
 }
 
 export function findHighlights(
-  balls: Ball[],
+  metaballs: Metaball[],
   outline: { loops: number[][]; texel: number; smooth: number } | null,
   look: HighlightLook,
 ): Highlights {
-  const all = [...onBalls(balls, look), ...(outline ? onOutline(outline.loops, outline.texel, outline.smooth, look) : [])]
+  const all = [...onMetaballs(metaballs, look), ...(outline ? onOutline(outline.loops, outline.texel, outline.smooth, look) : [])]
     .filter((h) => h[6] > 0.25)
     .sort((a, b) => b[4] - a[4])
     .slice(0, MAX_HIGHLIGHTS);

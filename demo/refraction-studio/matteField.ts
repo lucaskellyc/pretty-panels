@@ -95,6 +95,16 @@ void main() {
   o = vec4(get(at()).r, vec2(x, y) * 0.5, 1);
 }`;
 
+/** A finished field, and which frame it is of. */
+interface Slot {
+  tex: WebGLTexture;
+  fbo: WebGLFramebuffer;
+  matte: Matte | null;
+  key: string;
+  /** When it was last asked for, to pick the one to overwrite. */
+  used: number;
+}
+
 export class MatteField {
   private gl: WebGL2RenderingContext;
   private passes: Record<'level' | 'seed' | 'flood' | 'distance' | 'blur' | 'slope', Linked>;
@@ -102,9 +112,9 @@ export class MatteField {
   private targets: { tex: WebGLTexture; fbo: WebGLFramebuffer }[];
   private full: boolean;
   private size = '';
-  private key = '';
-  private matte: Matte | null = null;
-  private readonly result: WebGLTexture;
+  /** Two, so a blend between neighbouring frames builds one new field per frame. */
+  private slots: Slot[];
+  private clock = 0;
 
   constructor(gl: WebGL2RenderingContext) {
     // Half floats round a deep distance to 1/32 of a texel, which the reflections
@@ -122,9 +132,9 @@ export class MatteField {
       slope: link(gl, SLOPE),
     };
     this.source = this.texture();
-    // Two to work between, and the result.
-    this.targets = [0, 1, 2].map(() => ({ tex: this.texture(), fbo: gl.createFramebuffer()! }));
-    this.result = this.targets[2].tex;
+    // Two to work between, then the results.
+    this.targets = [0, 1].map(() => ({ tex: this.texture(), fbo: gl.createFramebuffer()! }));
+    this.slots = [0, 1].map(() => ({ tex: this.texture(), fbo: gl.createFramebuffer()!, matte: null, key: '', used: 0 }));
   }
 
   private texture() {
@@ -136,19 +146,24 @@ export class MatteField {
     return tex;
   }
 
-  /** The field for a frame, in texels. `smooth` is in texels too. */
-  update(m: Matte, frame: number, threshold: number, invert: boolean, smooth: number): WebGLTexture {
+  /** The field for a frame, in texels. `smooth` is in texels too. `keep` is a
+   *  field still wanted, not to be written over. */
+  update(m: Matte, frame: number, threshold: number, invert: boolean, smooth: number, keep: WebGLTexture | null = null): WebGLTexture {
     const { gl, passes } = this;
     const key = [frame, threshold, invert, smooth].join();
-    if (m === this.matte && key === this.key) return this.result;
-    this.matte = m;
-    this.key = key;
+    const used = ++this.clock;
+    const hit = this.slots.find((s) => s.matte === m && s.key === key);
+    if (hit) {
+      hit.used = used;
+      return hit.tex;
+    }
 
     gl.activeTexture(gl.TEXTURE0);
     const size = `${m.width}x${m.height}`;
     if (size !== this.size) {
       this.size = size;
-      for (const [i, { tex, fbo }] of this.targets.entries()) {
+      for (const s of this.slots) s.matte = null;
+      for (const [i, { tex, fbo }] of [...this.targets, ...this.slots].entries()) {
         const full = this.full && i < 2;
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, full ? gl.RGBA32F : gl.RGBA16F, m.width, m.height, 0, gl.RGBA, full ? gl.FLOAT : gl.HALF_FLOAT, null);
@@ -200,9 +215,14 @@ export class MatteField {
     for (const stride of strides) run(passes.flood, (at) => gl.uniform1i(at('uStep'), stride));
     run(passes.distance);
     if (smooth > 0.25) blur(smooth);
-    to = 2;
-    run(passes.slope);
+    const slot = this.slots.filter((s) => s.tex !== keep).sort((a, b) => a.used - b.used)[0];
+    Object.assign(slot, { matte: m, key, used });
+    gl.useProgram(passes.slope.program);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, slot.fbo);
+    gl.bindTexture(gl.TEXTURE_2D, from);
+    gl.uniform1i(passes.slope.at('uSrc'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return this.result;
+    return slot.tex;
   }
 }
