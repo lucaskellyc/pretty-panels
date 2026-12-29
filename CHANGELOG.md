@@ -106,7 +106,7 @@ on are listed under **Changed** whenever they could break you.
 
 ### Docs site
 
-- The samples wear Pillotalk Studio's plate theme — its colours, edge
+- The samples wear Pillotalk Studio's plate theme — its colors, edge
   highlight and shadows — from one stylesheet both share. Toolbars and the
   button samples sit on capsule surfaces with the studio timeline bar's 31px
   controls; independent toggles stand alone rather than sharing a tray; the
@@ -148,7 +148,7 @@ on are listed under **Changed** whenever they could break you.
   close button.
 - The stage draws on under the floating timeline instead of stopping above it.
 - A tall plate's body fades at its scroll edges instead of cutting off square.
-- The view switcher and the plate circles are flattened to three colours.
+- The view switcher and the plate circles are flattened to three colors.
 - Timeline keys are drawn like the inspector's key diamonds.
 - The ruler spaces its labels by width, so a narrow timeline doesn't run
   them together; long graph channel names ellipsize.
@@ -160,7 +160,7 @@ on are listed under **Changed** whenever they could break you.
 
 - A `collapsible` `Panel`'s header stays pinned to the top of its scroller
   while any of the plate is in view, so the −/+ is always in reach. Its ground
-  is a fade from the plate's colour to transparent, letting the controls
+  is a fade from the plate's color to transparent, letting the controls
   slide under it. The plate now clips with `overflow: clip` rather than
   `hidden` (same rounded trim, but not a scroll container), which is what lets
   the header stick.
@@ -180,7 +180,7 @@ on are listed under **Changed** whenever they could break you.
 
 ### Changed
 
-- **`Tabs`' strip has no background.** It painted the plate's colour, which
+- **`Tabs`' strip has no background.** It painted the plate's color, which
   hid a sticky collapsible header's fade; it is transparent now and shows
   whatever it sits on.
 - **Docs site: no more atomic tiers.** The sidebar and the home catalog file
@@ -233,7 +233,7 @@ on are listed under **Changed** whenever they could break you.
   lists the set and `IconName` is their union.
 - **`ProgressBar`**, a recessed capsule that fills from `value` (0–1). Once
   full, the fill turns to running candy stripes; `striped` forces them on or
-  off, and leaving out `value` gives an indeterminate bar. Recolour it with
+  off, and leaving out `value` gives an indeterminate bar. Recolor it with
   `--pp-progress-track` and `--pp-progress-fill`.
 - **`SplashScreen`**, the banner an app shows while it starts. A borderless
   card floating mid-window over a blurred page, with optional artwork edge
@@ -308,7 +308,7 @@ Electron integration that were in development alongside it are gone.
   work afterwards, so the ring stayed until focus moved elsewhere. It now shows
   only for keyboard focus (`:focus-visible`), like every other control.
 - **A `Panel` with `Tabs` for a title and `collapsible` no longer draws a dark
-  block behind the −/+.** The header took the bar colour while the strip
+  block behind the −/+.** The header took the bar color while the strip
   painted the plate's over it, so the only place the bar showed was around the
   toggle. The header now has no ground of its own.
 - **`Vector` fields can be emptied while typing.** They were controlled
@@ -351,7 +351,7 @@ Electron integration that were in development alongside it are gone.
   X / Y / Z / W (R / G / B / A in `colorMode`), overridable with the new
   `fieldLabels`, and the capsule is a `role="group"` named by the new `label`.
   A `Section`'s toggle carries `aria-controls` for the region it folds.
-- **A 2-field `Vector` in `colorMode` paints.** The colour is built from the
+- **A 2-field `Vector` in `colorMode` paints.** The color is built from the
   first three entries with a missing channel read as 0; it used to emit
   `rgb(r,g,undefined)`, which is invalid and painted nothing.
 

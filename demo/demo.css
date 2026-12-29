@@ -3,7 +3,7 @@
 /* Docs-site chrome only — not part of the published library. The look is ported
    from ../my-design-system (surface/shadow treatments), retinted pink, with a
    Plus Jakarta Sans display face over Inter body. It skins the PAGE only; the
-   pretty-panels components bring their own colours. Both follow the OS
+   pretty-panels components bring their own colors. Both follow the OS
    `prefers-color-scheme` — the chrome via the --doc-* palettes below, the
    panels via a single --mono-l switch in the library (src/styles/colors.css). */
 
@@ -75,7 +75,7 @@
      thing that would need this number raised. */
   --doc-sidebar-w: 252px;
 
-  /* Code colours (the <Code> blocks). Each clears 4.5:1 on
+  /* Code colors (the <Code> blocks). Each clears 4.5:1 on
      --doc-surface-recessed in its theme; comments are the quietest. */
   --code-keyword: hsl(275 60% 36%);
   --code-string: hsl(150 70% 20%);
@@ -202,7 +202,7 @@ body {
 :hover::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--doc-quiet) 30%, transparent);
 }
-/* Firefox, which has no box model for the thumb — colour only, and no corner
+/* Firefox, which has no box model for the thumb — color only, and no corner
    inset. Kept behind the feature query because Chrome drops every
    ::-webkit-scrollbar rule above the moment the standard properties are set. */
 @supports not selector(::-webkit-scrollbar) {
@@ -392,7 +392,7 @@ a:focus-visible {
   opacity: 0.85;
 }
 /* Each link is a pill. The border is present-but-transparent at rest so hover
-   and the active state can colour it without nudging the layout. */
+   and the active state can color it without nudging the layout. */
 .nav-link {
   display: block;
   padding: 7px 12px;
@@ -501,7 +501,7 @@ a:focus-visible {
 /* ---- Page footer (repo link + version) ---- */
 /* ---- Wavy rule ----
    The docs' one divider: a period of a sine-ish wave, tiled across as a mask
-   so the line takes the chrome's border colour in either theme. Every rule
+   so the line takes the chrome's border color in either theme. Every rule
    between sections wears it — the catalog's (.catalog-wave) and the
    footer's. */
 :root {
@@ -861,6 +861,10 @@ a:focus-visible {
   /* So a long type can wrap inside its chip instead of pushing the row wider. */
   max-width: 100%;
   border-radius: var(--doc-radius-pill);
+  cursor: copy;
+}
+.copy-chip span {
+    cursor: copy;
 }
 .copy-chip {
   --chip-pad-x: 8px;
@@ -918,8 +922,8 @@ a:focus-visible {
     background: color-mix(in srgb, var(--doc-accent-dim) 88%, white);
   }
 }
-/* No fill: the type chip. Its text carries its own colours, and the ants take
-   the type's lead colour (see `leadColor`). Long signatures still wrap, so it
+/* No fill: the type chip. Its text carries its own colors, and the ants take
+   the type's lead color (see `leadColor`). Long signatures still wrap, so it
    drops the one-line height. */
 .copy-chip.is-plain {
   /* No fill, so no inner padding either: the text lines up with the column's
@@ -1033,7 +1037,7 @@ a:focus-visible {
   }
 }
 /* No capsule on the type — long signatures wrap and a pill breaks badly
-   across lines. Instead it stays monospace and is coloured by token (see
+   across lines. Instead it stays monospace and is colored by token (see
    `TypeSig`), with the punctuation stepped back so the names lead. */
 /* An inline-block of its own too, not just inside `Fit`: as a plain inline
    box Chrome still ran its selection a few pixels past the last character. */
@@ -1125,9 +1129,9 @@ a:focus-visible {
    the `vt-home` transition). */
 .home {
   view-transition-name: home-page;
-  /* The page colour again, under the home page itself. The transition name
+  /* The page color again, under the home page itself. The transition name
      makes it the backdrop the wordmark pill's blur samples, and the body's
-     colour sits outside it — left transparent, the blur would only smear a
+     color sits outside it — left transparent, the blur would only smear a
      copy of the cards over their sharp originals. */
   background: var(--doc-bg);
   /* The hero's top, 8px under the window's, set against the content's top
@@ -1204,7 +1208,7 @@ a:focus-visible {
 /* ---- The mockup cloud ----
    Mini panels, overlapping, spread across the whole width and kept quiet —
    flat and unstroked, told apart by tone alone: the hero's ground with the
-   text colour or the light gradient stop mixed in at low strengths.
+   text color or the light gradient stop mixed in at low strengths.
    Everything is sized in --u, a hundredth of the middle 600px (or of the
    window, when narrower), so the panels keep one size however wide the
    window is. They ride in three lanes that pan right at different speeds. */
@@ -1322,7 +1326,7 @@ a:focus-visible {
 }
 
 /* A mock: a flat, unstroked plate in the hero's ground, shifted a touch by
-   its own --tint/--amt — toward the text colour for more contrast, or
+   its own --tint/--amt — toward the text color for more contrast, or
    toward the light gradient stop — so neighbours read as separate pieces. */
 .hero-mock {
   --thumb-grad-light: color-mix(in srgb, var(--tint, var(--doc-text)) var(--amt, 5%), var(--doc-surface-recessed));
@@ -1338,17 +1342,17 @@ a:focus-visible {
   border-radius: calc(3 * var(--u));
   background: var(--thumb-grad-light);
 }
-/* Tints for a panel to opt into: the light stop instead of the text colour. */
+/* Tints for a panel to opt into: the light stop instead of the text color. */
 .hero-mock.is-light {
   --tint: var(--doc-grad-light);
 }
 @media (prefers-color-scheme: dark) {
   /* Dark, the light stop is barely off the ground, so it's lifted toward the
-     text colour to keep those panels apart from it. */
+     text color to keep those panels apart from it. */
   .hero-mock.is-light {
     --tint: color-mix(in srgb, var(--doc-text) 22%, var(--doc-grad-light));
   }
-  /* Dark, "lighter than the panel" has to come from the text colour too. */
+  /* Dark, "lighter than the panel" has to come from the text color too. */
   .hero-mock {
     --thumb-plate: color-mix(in srgb, var(--doc-text) 13%, var(--thumb-grad-light));
   }
@@ -1655,7 +1659,7 @@ a:focus-visible {
   white-space: nowrap;
   border-radius: var(--doc-radius-pill);
   /* Thin enough that the blur reads: what scrolls under it once it sticks
-     shows through as soft colour, the saturate keeping it from going grey. */
+     shows through as soft color, the saturate keeping it from going grey. */
   background: color-mix(in srgb, var(--doc-surface) 55%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.6) brightness(1.2);
   backdrop-filter: blur(20px) saturate(1.6) brightness(1.2);
@@ -2280,18 +2284,40 @@ a:focus-visible {
   gap: 18px;
   color: var(--doc-text);
 }
-/* The app's own mark, as the studio's splash sets it: a rounded tile on a
-   soft drop, with a light at its edge. */
+.experiment-card + .experiment-card {
+  margin-top: 18px;
+}
+/* The app's own mark, as the studio's splash sets it (.pt-splash-mark): a
+   rounded tile on a soft two-layer drop, and a hairline of light round its rim,
+   brightest along the top edge, laid over the image by ::after since an inset
+   shadow can't paint over an <img>. The radius is the splash's 24px-in-88px,
+   kept as a share of the side so it scales with the tile. */
 .experiment-icon {
+  position: relative;
   flex: none;
   display: block;
   width: 64px;
   height: 64px;
-  border-radius: 14px;
+  border-radius: calc(24 / 88 * 100%);
   box-shadow:
-    0 1px 2px hsl(var(--doc-hue-neutral) 30% 8% / 0.16),
-    0 8px 20px -8px hsl(var(--doc-hue-neutral) 30% 8% / 0.4),
-    inset 0 0 0 1px hsl(0 0% 100% / 0.22);
+    0 1px 2px hsl(var(--doc-hue-neutral) 30% 8% / 0.12),
+    0 10px 28px -8px hsl(var(--doc-hue-neutral) 30% 8% / 0.32);
+}
+.experiment-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.experiment-icon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px hsl(0 0% 100% / 0.22),
+    inset 0 1px 0 hsl(0 0% 100% / 0.45);
+  pointer-events: none;
 }
 .experiment-text {
   flex: 1;
@@ -2431,7 +2457,6 @@ a:focus-visible {
   .experiment-icon {
     width: 52px;
     height: 52px;
-    border-radius: 12px;
   }
   .experiment-open {
     width: 36px;
@@ -2473,7 +2498,7 @@ a:focus-visible {
   --fam-ink: hsl(var(--fam-hue) 55% 36%);
 }
 /* Dark keeps the same hues but inverts their job: the plate darkens toward the
-   family colour and the ink brightens to it. */
+   family color and the ink brightens to it. */
 @media (prefers-color-scheme: dark) {
   [data-family] {
     --fam-grad-light: hsl(var(--fam-hue) 28% 24%);
@@ -2496,7 +2521,7 @@ a:focus-visible {
               border-color 120ms ease;
 }
 /* Hover pulls the border up to the family's own ink rather than the chrome
-   accent, so the card lights up in its own colour. */
+   accent, so the card lights up in its own color. */
 .catalog-row:hover {
   border-color: var(--fam-ink);
   box-shadow: var(--doc-shadow-panel);

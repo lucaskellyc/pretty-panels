@@ -1,0 +1,231 @@
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { resolveProject } from './channels';
+import { ClipPlayer, type Clip } from './clip';
+import type { Matte } from './matte';
+import type { Ball, Project } from './model';
+import { liveBalls, phaseAt, waves } from './motion';
+import { Renderer } from './renderer';
+import { timeline } from './timeline';
+import { frameAt } from './video';
+import { useTouchTap, type FitView } from './view';
+
+/**
+ * The full-bleed stage: the composition at the playhead, on a WebGL canvas,
+ * with the ball outlines over it. Follows the playhead itself, so playing
+ * doesn't re-render the panels. Drag a ball to move it, its rim to resize it;
+ * double-click the composition to add one, or outside it to return to the fit.
+ */
+interface StageProps {
+  project: Project;
+  image: ImageBitmap | null;
+  clip: Clip | null;
+  /** What the studio is busy with, shown over the composition. */
+  status: string;
+  matte: Matte | null;
+  fitView: FitView;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  onMove: (id: string, x: number, y: number) => void;
+  onResize: (id: string, r: number) => void;
+  onAdd: (x: number, y: number) => void;
+}
+
+/** A press that travels less than this is a click, not a pan. */
+const CLICK_SLOP = 3;
+/** How near the selected ball's rim, in screen pixels, a press resizes it. */
+const RIM = 7;
+
+type Drag =
+  | { kind: 'pan'; x: number; y: number; travel: number }
+  | { kind: 'move' | 'size'; x: number; y: number; ball: Ball; live: Ball };
+
+export function Stage({ project, image, clip, status, matte, fitView, selected, onSelect, onMove, onResize, onAdd }: StageProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<Renderer | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const [hover, setHover] = useState<{ id: string; rim: boolean } | null>(null);
+  const [error, setError] = useState('');
+  /** Bumped when a lost WebGL context comes back. */
+  const [context, setContext] = useState(0);
+
+  const { box, under, view, scale } = fitView;
+  const { doc, muted } = timeline.anim.use();
+  const time = timeline.transport.useSelect((s) => s.time);
+  const shown = resolveProject(project, { tracks: doc.tracks, muted }, time);
+  const phase = phaseAt(shown, time, doc.duration);
+  /** The matte shaping the glass. Asked for but not there, the balls stand in. */
+  const shape = shown.glassSource === 'balls' ? null : matte;
+  const balls = shape && shown.glassSource === 'matte' ? [] : liveBalls(shown, phase);
+  /** The composition's centre on the stage: the room above the timeline's. */
+  const cx = box.width / 2 + view.x;
+  const cy = (box.height - under) / 2 + view.y;
+
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const lost = (e: Event) => e.preventDefault();
+    const back = () => {
+      renderer.current = null;
+      setContext((n) => n + 1);
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    canvas.addEventListener('webglcontextrestored', back);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextrestored', back);
+    };
+  }, []);
+
+  const player = useRef<ClipPlayer | null>(null);
+  /** Bumped when a video frame the stage was waiting on is decoded. */
+  const [arrived, setArrived] = useState(0);
+  // Before the drawing effect, which asks it for frames.
+  useLayoutEffect(() => {
+    if (!clip) return;
+    const p = new ClipPlayer(clip, () => setArrived((n) => n + 1));
+    player.current = p;
+    return () => {
+      p.dispose();
+      player.current = null;
+    };
+  }, [clip]);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current!;
+    if (!box.width || error) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.round(box.width * dpr);
+    const h = Math.round(box.height * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    try {
+      renderer.current ??= new Renderer(canvas);
+      if (shown.bgKind === 'video' && clip) {
+        // Until the frame is decoded, the last one drawn stays up.
+        const frame = player.current?.frame(frameAt(clip, time));
+        if (frame) renderer.current.setImage(frame);
+      } else renderer.current.setImage(shown.bgKind === 'image' ? image : null);
+      renderer.current.draw(shown, balls, waves(shown, phase), shape && { matte: shape, frame: frameAt(shape, time) }, {
+        width: w,
+        height: h,
+        originX: (cx - (shown.width / 2) * scale) * dpr,
+        originY: (cy - (shown.height / 2) * scale) * dpr,
+        scale: scale * dpr,
+      });
+    } catch (e) {
+      console.error(e);
+      setError(`Couldn't draw the glass. ${(e as Error).message}`);
+    }
+  }, [project, image, clip, arrived, matte, doc, muted, time, box, view, scale, context, error]);
+
+  // ---- pointer --------------------------------------------------------------
+
+  /** A pointer event in composition pixels from the centre. */
+  const toComp = (e: { clientX: number; clientY: number }) => {
+    const b = canvasRef.current!.getBoundingClientRect();
+    return { x: (e.clientX - b.left - cx) / scale, y: (e.clientY - b.top - cy) / scale };
+  };
+
+  /** What is under the pointer: the selected ball's rim first, else the ball
+   *  whose centre is relatively nearest. */
+  const hit = (e: { clientX: number; clientY: number }): { live: Ball; rim: boolean } | null => {
+    const at = toComp(e);
+    const from = (b: Ball) => Math.hypot(at.x - b.x, at.y - b.y);
+    const sel = balls.find((b) => b.id === selected);
+    if (sel && Math.abs(from(sel) - sel.r) * scale < RIM) return { live: sel, rim: true };
+    const inside = balls.filter((b) => from(b) < b.r).sort((a, b) => from(a) / a.r - from(b) / b.r);
+    return inside.length ? { live: inside[0], rim: false } : null;
+  };
+
+  const lastTouch = useRef({ clientX: 0, clientY: 0 });
+  const tap = useTouchTap(() => onSelect(hit(lastTouch.current)?.live.id ?? null));
+
+  const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    lastTouch.current = { clientX: e.clientX, clientY: e.clientY };
+    if (tap.down(e) || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const h = hit(e);
+    if (!h) {
+      drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, travel: 0 };
+      return;
+    }
+    onSelect(h.live.id);
+    const ball = shown.balls.find((b) => b.id === h.live.id)!;
+    drag.current = { kind: h.rim ? 'size' : 'move', x: e.clientX, y: e.clientY, ball, live: h.live };
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (tap.move(e)) return;
+    const d = drag.current;
+    if (!d || e.buttons === 0) {
+      drag.current = null;
+      const h = hit(e);
+      if (h?.live.id !== hover?.id || h?.rim !== hover?.rim) setHover(h && { id: h.live.id, rim: h.rim });
+      return;
+    }
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (d.kind === 'pan') {
+      d.x = e.clientX;
+      d.y = e.clientY;
+      d.travel += Math.abs(dx) + Math.abs(dy);
+      fitView.pan(dx, dy);
+    } else if (d.kind === 'move') {
+      if (dx || dy) onMove(d.ball.id, Math.round(d.ball.x + dx / scale), Math.round(d.ball.y + dy / scale));
+    } else {
+      const at = toComp(e);
+      const r = Math.hypot(at.x - d.live.x, at.y - d.live.y);
+      onResize(d.ball.id, Math.round((r * d.ball.r) / d.live.r));
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (tap.up(e)) return;
+    const d = drag.current;
+    drag.current = null;
+    if (d?.kind === 'pan' && d.travel < CLICK_SLOP) onSelect(null);
+  };
+
+  const onDoubleClick = (e: MouseEvent) => {
+    if (hit(e)) return;
+    const at = toComp(e);
+    // A matte alone has no balls to add to; outside the frame still refits.
+    const inside = Math.abs(at.x) <= project.width / 2 && Math.abs(at.y) <= project.height / 2;
+    if (inside && shape && shown.glassSource === 'matte') return;
+    if (inside) onAdd(at.x, at.y);
+    else fitView.reset();
+  };
+
+  return (
+    <div
+      ref={fitView.ref}
+      className="st-stage"
+      style={{ cursor: hover ? (hover.rim ? 'nwse-resize' : 'move') : undefined }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onPointerLeave={() => setHover(null)}
+      onDoubleClick={onDoubleClick}
+    >
+      <canvas ref={canvasRef} className="st-canvas" role="img" aria-label="Composition" />
+      <svg className="st-overlay" width={box.width} height={box.height} aria-hidden>
+        {balls
+          .filter((b) => b.id === selected || b.id === hover?.id)
+          .map((b) => (
+            <g key={b.id} className={b.id === selected ? 'st-ring is-selected' : 'st-ring'}>
+              <circle className="st-ring-under" cx={cx + b.x * scale} cy={cy + b.y * scale} r={b.r * scale} />
+              <circle cx={cx + b.x * scale} cy={cy + b.y * scale} r={b.r * scale} />
+            </g>
+          ))}
+      </svg>
+      {status && !error && (
+        <p className="st-status" role="status">
+          {status}
+        </p>
+      )}
+      {error && <p className="st-error">{error}</p>}
+    </div>
+  );
+}

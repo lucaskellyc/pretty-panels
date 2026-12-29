@@ -4,6 +4,9 @@ import './styles/index.css';
 
 // Exports are alphabetical by component name.
 
+export { ColorPicker } from './components/ColorPicker';
+export type { ColorPickerProps } from './components/ColorPicker';
+
 export { CommandPalette } from './components/CommandPalette';
 export type { Command, CommandPaletteProps } from './components/CommandPalette';
 

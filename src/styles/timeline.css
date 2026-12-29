@@ -421,7 +421,7 @@ body:has(.pp-timeline.is-resizing) * {
    a key is the one thing on it that doesn't scrub. */
 /* local: drawn as the inspector's key diamond (.insp-diamond) — a sharp
    square turned 45°, a thin outline, filled with the accent when selected
-   — but inked in the plate's text colour rather than the track's, since the
+   — but inked in the plate's text color rather than the track's, since the
    lanes are lighter than the inspector's gutter and a light theme's white
    outline vanished on them — so a key reads the same in both places. The ease
    still shows in the shape: linear a circle, hold an upright square. The
@@ -436,7 +436,7 @@ body:has(.pp-timeline.is-resizing) * {
 /* local: the lane area scrolls once the dock is dragged shorter than its
    layers, and base.css styles scrollbars for the *page* — a mid-grey track and
    an ink-ramp thumb, neither of which belongs on the dock's plate. A thumb in
-   the capsule colour, floated off the edge by a transparent border, and no
+   the capsule color, floated off the edge by a transparent border, and no
    track at all. */
 .pp-tl-body::-webkit-scrollbar { width: 10px; height: 10px; }
 .pp-tl-body::-webkit-scrollbar-track { background: transparent; }

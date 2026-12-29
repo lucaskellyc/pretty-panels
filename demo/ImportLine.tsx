@@ -17,7 +17,7 @@ const COPY_ICON = (
 
 /**
  * A one-line snippet (an import, or the install command) in a recessed
- * capsule, coloured like a code block, with a copy button at its left end.
+ * capsule, colored like a code block, with a copy button at its left end.
  * The text stays selectable; the button is the
  * way to copy it. Hovering the button runs a copy chip's marching ants round
  * the whole capsule, and a copy settles that ring solid for a moment. The

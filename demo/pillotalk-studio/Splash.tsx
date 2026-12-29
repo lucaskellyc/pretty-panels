@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SplashScreen, type SplashAction } from '../../src';
-import logoUrl from './assets/logo.jpg';
+import logoUrl from './assets/splash-icon.jpg';
 
 /** The saved document "Start with template" opens — glyphs, settings,
  *  timeline, canvas and preview, as Save wrote them. Fetched while the banner
@@ -68,7 +68,7 @@ export function Splash({ open, canResume, onResume, onTemplate, onScratch, onOpe
     {
       icon: ICONS.template,
       label: 'Start with template',
-      description: 'The Pillotalk glyphs with punctuation, plus a write-on animation.',
+      description: 'Write-on animation.',
       onClick: () => template && onTemplate(template),
       disabled: !template,
     },
@@ -82,6 +82,7 @@ export function Splash({ open, canResume, onResume, onTemplate, onScratch, onOpe
       fullscreen
       logo={MARK}
       title="Pillotalk Studio"
+      version="v0.1.0 · Demo"
       status={status}
       progress={progress}
       actions={ready ? actions : undefined}

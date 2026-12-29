@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
-import { RadioGroup, Section, Slider, TextButton, Toggle, Vector } from '../../src';
+import { ColorPicker, RadioGroup, Section, Slider, TextButton, Toggle, Vector } from '../../src';
 import { isDrawn, riseOf, strokePathData, type FontProject, type GlyphData } from './font/model';
 import { shapedGlyph } from './font/stretch';
 import { useFitView, useTouchTap } from './view';
@@ -68,7 +68,7 @@ export interface CanvasSettings {
   unwriteDelay: number;
   /** Which letter un-writes first. */
   unwriteOrder: UnwriteOrder;
-  /** The letters' colour, as `#rrggbb`. */
+  /** The letters' color, as `#rrggbb`. */
   textColor: string;
   /** The frame's ground, as `#rrggbb` — unless `transparent`. */
   background: string;
@@ -515,27 +515,6 @@ export function CanvasStage({
 
 /* ---- The sidebar's Canvas tab --------------------------------------------- */
 
-/** A labelled colour well: the system's own picker, and the hex beside it. */
-function ColorRow({
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  disabled?: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className={disabled ? 'pt-canvas-color is-disabled' : 'pt-canvas-color'}>
-      <span className="pt-canvas-field-label">{label}</span>
-      <span className="pt-canvas-color-value">{value.toUpperCase()}</span>
-      <input type="color" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
-    </label>
-  );
-}
-
 export function CanvasControls({
   settings,
   onChange,
@@ -747,8 +726,8 @@ export function CanvasControls({
         </Section>
       )}
       <Section title="Colors">
-        <ColorRow label="Text" value={settings.textColor} onChange={(textColor) => onChange({ textColor })} />
-        <ColorRow
+        <ColorPicker label="Text" value={settings.textColor} onChange={(textColor) => onChange({ textColor })} />
+        <ColorPicker
           label="Background"
           value={settings.background}
           disabled={settings.transparent}
@@ -805,7 +784,7 @@ export function CanvasControls({
         />
         <p className="pt-empty">
           {settings.transparent ? 'Transparent background' : 'With the background'}, over the timeline's work area.
-          {settings.transparent && ' An MP4 has no transparency, so it takes the background colour.'}
+          {settings.transparent && ' An MP4 has no transparency, so it takes the background color.'}
         </p>
       </Section>
     </>

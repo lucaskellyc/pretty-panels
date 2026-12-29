@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 
-/** What a run of source text is, for colour. `text` is left unwrapped. */
+/** What a run of source text is, for color. `text` is left unwrapped. */
 type Kind = 'comment' | 'string' | 'keyword' | 'number' | 'tag' | 'attr' | 'fn' | 'text';
 
 /** One rule: a sticky regex tried at the cursor, and the kind its match is. */
@@ -77,10 +77,10 @@ function tokenize(src: string, lang: CodeLang): [Kind, string][] {
 }
 
 /**
- * A docs code block, coloured by kind of token — keywords, strings, comments,
+ * A docs code block, colored by kind of token — keywords, strings, comments,
  * numbers, tag and attribute names, and calls. A few dozen lines of
  * regex rather than a highlighter dependency: the site only shows short TSX,
- * CSS and shell snippets, and every colour comes from the `--code-*` tokens in
+ * CSS and shell snippets, and every color comes from the `--code-*` tokens in
  * demo.css so it follows the page's light / dark palette.
  */
 export function Code({ lang, children }: { lang: CodeLang; children: string }) {
@@ -93,7 +93,7 @@ export function Code({ lang, children }: { lang: CodeLang; children: string }) {
   );
 }
 
-/** Just the coloured runs, with no block around them — for a snippet set
+/** Just the colored runs, with no block around them — for a snippet set
  *  inline, such as the import line in a copy chip. */
 export function Tokens({ lang, src }: { lang: CodeLang; src: string }) {
   const parts: ReactNode[] = tokenize(src, lang).map(([kind, text], i) =>

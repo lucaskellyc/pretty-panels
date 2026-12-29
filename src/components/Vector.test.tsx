@@ -56,7 +56,7 @@ describe('Vector', () => {
     expect(y.value).toBe('10');
   });
 
-  it('paints a 2-field colour as rgb(r, g, 0) rather than nothing', () => {
+  it('paints a 2-field color as rgb(r, g, 0) rather than nothing', () => {
     render(<Owned value={[200, 100]} colorMode />);
     const r = screen.getByLabelText('R') as HTMLInputElement;
     expect(r.style.background).toBe('rgb(200, 100, 0)');

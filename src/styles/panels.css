@@ -391,7 +391,7 @@
 }
 .slider-edit:focus { outline: none; }
 .slider-edit.is-on-fill { caret-color: var(--ctl-on-track); }
-/* Selected text is one solid ink. WebKit won't recolour gradient-clipped
+/* Selected text is one solid ink. WebKit won't recolor gradient-clipped
    glyphs inside a selection, so while there is one (.has-selection, set in
    Slider) the field drops the clip for plain ink on the side the
    right-aligned digits sit on. */
@@ -406,7 +406,7 @@
   -webkit-text-fill-color: var(--ctl-knob-on);
 }
 /* On the fill an accent band would vanish, so darken it instead. Translucent
-   on purpose: WebKit washes opaque selection colours out anyway, and a light
+   on purpose: WebKit washes opaque selection colors out anyway, and a light
    band there left the light digits unreadable. */
 .slider-edit.is-on-fill::selection {
   background: hsl(var(--mono-h) var(--mono-s) 8% / 0.45);
@@ -452,7 +452,7 @@
     var(--ctl-gauge-track) calc(var(--fill, 0) * 0.75%) 75%,
     transparent 75%);
 }
-/* Punch the dial's centre back out to the plate colour, leaving the band. */
+/* Punch the dial's centre back out to the plate color, leaving the band. */
 .arc::before {
   content: "";
   position: absolute;
@@ -509,7 +509,7 @@
 
 /* ---- Progress bar (a recessed capsule that fills) ----
    Track and fill read from their own custom properties so a surface with a
-   different ground can recolour the bar without a prop (the splash does). Once
+   different ground can recolor the bar without a prop (the splash does). Once
    full, the fill turns to candy stripes that run toward the start; the tile is
    square, so shifting it one tile width loops seamlessly. */
 .pp-progress {
@@ -590,7 +590,7 @@
 
 /* ---- Icon (a glyph from the kit's set) ----
    The svg carries its own width and height, as every icon handed to a button
-   or a row must, and its ink is currentColor, so there is no colour or size to
+   or a row must, and its ink is currentColor, so there is no color or size to
    set here. What is left is the inline fit: no baseline gap under it, no
    shrinking when a flex row runs short. A button's own `svg { display: block }`
    still wins inside one. */
@@ -924,6 +924,81 @@ select.dropdown-trigger {
 .vector input:focus,
 .vector input:focus-visible { outline: none; box-shadow: none; }
 .color-vector input { transition: background var(--dur-fast) var(--ease-out); }
+
+/* ---- Color picker ----
+   The capsule is the color `Vector` folded into one field: painted with the
+   color, inked for contrast, the same width as the three RGB fields it opens
+   onto (3 × 58px plus the two 2px gaps), so a row of either lines up. In a
+   thin plate it gives up width (to half the row) rather than wrapping under
+   its label — a hex needs far less than a vec3. The component writes the
+   color, its ink and the pure hue as custom properties. */
+.color-picker {
+  width: clamp(104px, 50%, 178px);
+  height: 32px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-3);
+  background: var(--pp-color);
+  color: var(--pp-color-ink);
+  font: var(--type-code);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.color-picker:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.color-picker.is-open { box-shadow: 0 0 0 2px var(--ctl-panel), 0 0 0 3px var(--ctl-field-text); }
+.color-picker:disabled { opacity: 0.5; cursor: default; }
+.color-picker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 178px;
+}
+.color-picker-pad,
+.color-picker-hue {
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  outline: none;
+}
+.color-picker-pad {
+  height: 132px;
+  /* Concentric with the popover's corner, a padding in from it. */
+  border-radius: calc(var(--control-md) / 2);
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, var(--pp-color-hue));
+}
+.color-picker-hue {
+  height: 16px;
+  border-radius: var(--radius-pill);
+  cursor: ew-resize;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.color-picker-pad:focus-visible,
+.color-picker-hue:focus-visible { box-shadow: var(--focus-ring); }
+.color-picker-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: var(--radius-pill);
+  background: var(--pp-color);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.color-picker-hue .color-picker-thumb { background: var(--pp-color-hue); }
+.color-picker-hex {
+  width: 100%;
+  height: 32px;
+  text-align: center;
+  text-transform: uppercase;
+}
 /* A scrub in progress, set on <html> by the dragged field. The cursor crosses
    the rest of the page on the way, so nothing else may select or take hover —
    and the ns-resize cursor holds wherever it is, not only over the field. The
@@ -1221,7 +1296,7 @@ select.dropdown-trigger {
    It costs the columns nothing: the cell is zero-width and the capsule hangs
    off it as a pseudo. And it impersonates nothing — the corners are the
    ground's own absence, as they were when the cells rounded them, not the
-   surface colour painted back over a square end, which would only be right on
+   surface color painted back over a square end, which would only be right on
    the one surface it was told about.
 
    `.pp-table` and `.pp-table-scroll` are a pair from here on: the width below
@@ -1773,7 +1848,7 @@ select.dropdown-trigger {
   gap: var(--space-2);
   min-width: 0;
 }
-/* Recoloured from the banner's ink. */
+/* Recolored from the banner's ink. */
 .pp-splash-bar {
   --pp-progress-track: color-mix(in srgb, currentColor 15%, transparent);
   --pp-progress-fill: currentColor;
@@ -1811,7 +1886,7 @@ select.dropdown-trigger {
    With `actions`, the banner stops being a wait and becomes the way in: it
    lets go of its 16:9 so a row of cards fits between head and foot, drops the
    progress cursor, and the cards fade up one after another. Glass tinted from
-   the banner's ink rather than plate-coloured, so they read on the white
+   the banner's ink rather than plate-colored, so they read on the white
    page and on artwork alike. */
 .pp-splash-banner.is-landing {
   width: min(640px, 100%);
@@ -1859,9 +1934,11 @@ select.dropdown-trigger {
    on a List row's ground, carrying --ctl-text so the description clears AA,
    each led by its bare glyph in the same ink. Hover steps the row one further
    in. Over artwork the row goes back to the cards' ink-tinted glass, since
-   the plate ramp means nothing there. */
+   the plate ramp means nothing there. Every row is as tall as the tallest, so
+   a description that wraps doesn't leave its pair of capsules taller. */
 .pp-splash-actions.is-capsules {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-4) var(--space-3);
   width: min(580px, 100%);
   margin: 0 auto;
