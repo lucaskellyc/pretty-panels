@@ -41,7 +41,7 @@ export function Arities() {
 /** `colorMode` paints each field with its own live rgb component. */
 export function ColorMode() {
   return (
-    <Panel title="Colour" width={320}>
+    <Panel title="Color" width={320}>
       <Row label="rgb · accent">
         <Vector value={[80, 200, 120]} colorMode step={1} min={0} max={255} onChange={noop} />
       </Row>

@@ -188,7 +188,7 @@ export const Vector = forwardRef<HTMLSpanElement, VectorProps>(function Vector({
   if (colorMode) {
     // Exactly three channels: a missing one reads as 0 (a 2-field value used to
     // paint `rgb(r,g,undefined)`, which is invalid and painted nothing), and a
-    // fourth is a field like any other, not part of the colour.
+    // fourth is a field like any other, not part of the color.
     const [r, g, b] = [0, 1, 2].map((i) => clamp(Math.round(value[i] ?? 0), 0, 255));
     bg = `rgb(${r},${g},${b})`;
     fg = readContrast(r, g, b);

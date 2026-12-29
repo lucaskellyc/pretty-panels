@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Code } from './Code';
 import { CopyChip } from './CopyChip';
 import {
+  ColorPicker,
   CommandPalette,
   type Command,
   DockPanel,
@@ -56,7 +57,7 @@ import { ICONS as SPLASH_ICONS } from './pillotalk-studio/Splash';
 const TYPE_TOKEN =
   /('[^']*')|(\b(?:string|number|boolean|null|undefined|void|true|false)\b)|(\b\d+(?:\.\d+)?(?:px|ms|s|%|em|rem)?\b)|([A-Z]\w*)|([a-z]\w*(?=\??:))|(=>|\|)|([()[\]<>,:?])/g;
 
-/** The colour each token kind is drawn in, as the `--code-*` token behind it. */
+/** The color each token kind is drawn in, as the `--code-*` token behind it. */
 const TOKEN_COLOR: Record<string, string> = {
   'tok-string': 'var(--code-string)',
   'tok-keyword': 'var(--code-keyword)',
@@ -64,7 +65,7 @@ const TOKEN_COLOR: Record<string, string> = {
   'tok-tag': 'var(--code-tag)',
 };
 
-/** A type's or value's lead colour: its first literal, built-in, number or
+/** A type's or value's lead color: its first literal, built-in, number or
  *  named type. Argument names are skipped, so `(v: number) => void` reads as
  *  `number`, the word that says what the signature is about. Falls back to
  *  the plain text ink (a prose default like "from columns"). */
@@ -78,7 +79,7 @@ function leadColor(src: string) {
   return 'var(--doc-text)';
 }
 
-/** A prop's type, coloured with the same `--code-*` tokens as the code blocks.
+/** A prop's type, colored with the same `--code-*` tokens as the code blocks.
  *  Breaks are offered only after `|` and `=>`, so a long union wraps between
  *  its members rather than partway through a name. */
 function TypeSig({ src }: { src: string }) {
@@ -126,8 +127,8 @@ function Fit({ children }: { children: ReactNode }) {
  *  type on top, then what it does, then its default if it has one. The name is
  *  a copy chip — click it to copy — filled with the accent when the prop is
  *  required and its pale tint when it isn't; the "required" word is there for
- *  screen readers, since the colour alone tells them nothing. The type, any
- *  options and the default are copy chips too, unfilled and coloured by token
+ *  screen readers, since the color alone tells them nothing. The type, any
+ *  options and the default are copy chips too, unfilled and colored by token
  *  the way a code block is. */
 export function PropsList({ rows }: { rows: PropRow[] }) {
   return (
@@ -1125,6 +1126,30 @@ export function VectorExample() {
           label="Rotation"
           step={0.01}
           onChange={(axis, v) => setRot((r) => withAxis(r, axis, v))}
+        />
+      </Row>
+    </Panel>
+  );
+}
+
+export function ColorPickerExample() {
+  const [tint, setTint] = useState('#50c878');
+  const [fog, setFog] = useState('#8a94a6');
+  const [color, setColor] = useState<number[]>([80, 200, 120]);
+  return (
+    <Panel title="Material">
+      <ColorPicker label="Tint" value={tint} onChange={setTint} />
+      <ColorPicker label="Fog" value={fog} onChange={setFog} />
+      {/* The field it folds up from, for comparison: same width, same paint. */}
+      <Row label="vec3 · Color">
+        <Vector
+          value={color}
+          colorMode
+          label="Color"
+          step={1}
+          min={0}
+          max={255}
+          onChange={(axis, v) => setColor((c) => withAxis(c, axis, v))}
         />
       </Row>
     </Panel>

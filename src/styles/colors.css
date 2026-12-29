@@ -21,7 +21,7 @@
 
    The knobs only take effect where the --ctl-* set is *declared*: a custom
    property resolves on the element that declares it, and descendants inherit
-   the already-resolved colour. So re-running the ramp on a subtree needs the
+   the already-resolved color. So re-running the ramp on a subtree needs the
    whole block to apply there too — hence the [data-mono] selector. Put
    data-mono on any element to dial that subtree independently; plain --ctl-*
    overrides still inherit normally and need no marker.
@@ -52,7 +52,7 @@
 [data-mono] {
   /* clamp() as a comparator: the ×1000 saturates the ratio to ±1 either side of
      the midpoint. The 49.5 offset keeps exactly 50 on the light side instead of
-     landing on 0, which would flatten every offset to the plate colour. */
+     landing on 0, which would flatten every offset to the plate color. */
   --mono-sgn: clamp(-1, (var(--mono-l) - 49.5) * 1000, 1);
   /* The accent is the one place saturation is allowed to rise above the ramp,
      so it reads as a value you set rather than another plate. */
@@ -115,7 +115,7 @@
   /* ---- Capsule surfaces (pinned, not plate-relative) ----
      Everything here carries --ctl-on-track text, and that token is itself
      pinned bright (see below) because white-on-track is the design language.
-     A pinned text colour cannot sit on a plate-relative ground: run the same
+     A pinned text color cannot sit on a plate-relative ground: run the same
      offsets off a light plate and a track lands mid-grey, where 12px white
      labels fall to ~3.3:1 and a hover — which steps *toward* the plate, i.e.
      toward white — takes them to 2.7:1. Pinning the grounds instead keeps

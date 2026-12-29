@@ -207,10 +207,10 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(function Slider({
     const edge = (r.width * pct) / 100 - (f.left - r.left);
     field.style.setProperty('--edge', `${edge}px`);
     // The digits are right-aligned, so the caret and the selection sit at the
-    // field's right end; their single-colour styling follows that side.
+    // field's right end; their single-color styling follows that side.
     field.classList.toggle('is-on-fill', edge >= f.width);
   }, [editing, pct]);
-  // WebKit won't recolour gradient-clipped glyphs inside a selection, so while
+  // WebKit won't recolor gradient-clipped glyphs inside a selection, so while
   // one exists the field falls back to solid ink (see CSS). Native listeners:
   // React's onSelect misses the select-all on open.
   useEffect(() => {
@@ -266,7 +266,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(function Slider({
         <span className="control-value">{shown}</span>
       )}
       {/* The same label and value again in on-accent ink, clipped to the fill,
-          so text flips colour exactly where the accent edge crosses it. */}
+          so text flips color exactly where the accent edge crosses it. */}
       <span className="slider-ink" aria-hidden="true">
         <span className="control-name">{label}</span>
         {!editing && <span className="control-value">{shown}</span>}

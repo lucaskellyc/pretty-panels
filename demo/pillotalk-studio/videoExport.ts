@@ -11,7 +11,7 @@ import { frameCount } from '../../src';
  * at a time, so the file has every frame whatever the machine's speed.
  *
  * The matte is the stage's: the Colors section's ground and letters. An MP4
- * has no alpha, so a transparent frame is written on its background colour.
+ * has no alpha, so a transparent frame is written on its background color.
  * H.264 wants even dimensions, so an odd frame gains one row or column of
  * ground.
  */

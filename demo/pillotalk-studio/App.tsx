@@ -92,7 +92,7 @@ export function App() {
   // The splash is the landing page: up on every load until a way in is chosen.
   const [landing, setLanding] = useState(true);
   /** Whether the session being restored has anything worth continuing. */
-  const [canResume] = useState(() => CHARSET.some((c) => isDrawn(project.glyphs[c])));
+  const [canResume, setCanResume] = useState(() => CHARSET.some((c) => isDrawn(project.glyphs[c])));
   // Every plate opens rolled up, leaving the stage clear until one is wanted.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
@@ -429,11 +429,10 @@ export function App() {
     }
   };
 
-  /** Back to an empty project — every glyph, parameter and key. The canvas's
-   *  text and frame are the reader's, not the font's, so they stay. */
-  const reset = () => {
-    if (!window.confirm('Reset the font? Every imported glyph, setting and keyframe will be cleared.')) return;
-    startWith(createProject());
+  /** Back to the landing page, with the work left as it is to continue. */
+  const goHome = () => {
+    setCanResume(true);
+    setLanding(true);
   };
 
   const pick = (c: string) => {
@@ -527,7 +526,7 @@ export function App() {
           onExport={doExport}
           onOpen={() => docRef.current?.click()}
           onSave={doSave}
-          onReset={reset}
+          onHome={goHome}
         />
       </div>
 

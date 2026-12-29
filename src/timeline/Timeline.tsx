@@ -257,7 +257,7 @@ function Scrubber() {
         <span className="pp-tl-scrub-fill" />
         {label}
         {/* The same text in on-accent ink, clipped to the fill, so it flips
-            colour where the accent's edge crosses it (as a slider row does). */}
+            color where the accent's edge crosses it (as a slider row does). */}
         <span className="pp-tl-scrub-ink" aria-hidden="true">
           {label}
         </span>

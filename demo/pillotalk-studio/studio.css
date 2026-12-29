@@ -28,13 +28,13 @@ body {
 }
 
 :root {
-  /* An artboard's edge: a quiet violet hairline, the colour proof sheets use
+  /* An artboard's edge: a quiet violet hairline, the color proof sheets use
      for "the box", kept off the accent — the accent means "what you have hold
      of", and an artboard is there whether or not anything is selected. */
   --artboard-edge: color-mix(in srgb, #7a6cff 45%, transparent);
   --guide-ink: #35c8e0;
 
-  /* Colour is the plate theme the docs examples wear too (../plates.css):
+  /* Color is the plate theme the docs examples wear too (../plates.css):
      no --mono-* dial of its own. The ground
      is the studio's own — white, or near-black in the dark — so the artboards
      read as paper rather than as one more panel. */
@@ -60,7 +60,7 @@ body {
   font: var(--type-ui);
 }
 
-/* The plates' colours, shadow and rim are the shared plate theme
+/* The plates' colors, shadow and rim are the shared plate theme
    (../plates.css, on .pt-app) — the timeline's included. */
 .pt-app *,
 .pt-app *::before,
@@ -353,43 +353,6 @@ body {
   border-radius: var(--radius-md);
   line-height: 1.5;
   resize: vertical;
-}
-
-/* A colour: label, hex readout, and the system's colour well. */
-.pt-canvas-color {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  cursor: pointer;
-}
-.pt-canvas-color.is-disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.pt-canvas-color .pt-canvas-field-label {
-  flex: 1;
-}
-.pt-canvas-color-value {
-  font: var(--type-label);
-  font-family: var(--font-mono, monospace);
-  color: var(--ctl-hint);
-}
-.pt-canvas-color input[type='color'] {
-  width: 28px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--artboard-edge);
-  border-radius: var(--radius-md);
-  background: none;
-  cursor: inherit;
-}
-.pt-canvas-color input[type='color']::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-.pt-canvas-color input[type='color']::-webkit-color-swatch {
-  border: none;
-  border-radius: calc(var(--radius-md) - 1px);
 }
 
 .pt-canvas-dims {

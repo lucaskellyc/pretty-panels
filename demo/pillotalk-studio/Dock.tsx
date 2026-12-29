@@ -49,7 +49,7 @@ export function Dock({
   onExport,
   onOpen,
   onSave,
-  onReset,
+  onHome,
 }: {
   /** ' is-compact' when the stage is too narrow for both columns (App's
    *  MIN_ROOM), ' is-compact is-phone' when a plate spans it. */
@@ -71,7 +71,7 @@ export function Dock({
   onExport: () => void;
   onOpen: () => void;
   onSave: () => void;
-  onReset: () => void;
+  onHome: () => void;
 }) {
   const title = char ? `${char}  ${codepointLabel(char)}` : 'Inspector';
 
@@ -104,7 +104,7 @@ export function Dock({
           onExport={onExport}
           onOpen={onOpen}
           onSave={onSave}
-          onReset={onReset}
+          onHome={onHome}
         />
       </DockPanel>
     </div>

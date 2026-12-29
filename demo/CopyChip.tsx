@@ -16,7 +16,7 @@ const DASH_PERIOD = 10;
  * keeps its size, so a copy never shifts anything around it. `solid` is the filled accent, `soft` its pale tint, `plain` no fill at
  * all — then the ants take `antsColor`, so they match the text they surround.
  *
- * `children` is what shows, when it isn't simply `value` (a coloured type
+ * `children` is what shows, when it isn't simply `value` (a colored type
  * signature, say); `value` is always what gets copied. The confirmation is
  * announced through a polite live region, since the ring itself is visual.
  */

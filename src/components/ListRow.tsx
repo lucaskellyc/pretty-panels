@@ -20,7 +20,7 @@ export interface RowFields {
 }
 
 /* Two columns of three — the grip reads as something to grab at any size, and
-   it inherits the row's on-track colour like every other glyph in the set. */
+   it inherits the row's on-track color like every other glyph in the set. */
 export const GRIP = (
   <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
     <circle cx="2.5" cy="2.5" r="1.25" />

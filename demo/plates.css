@@ -1,5 +1,5 @@
 /* ============================================================
-   The plates' theme — Pillotalk Studio's colours, edge highlight and shadows,
+   The plates' theme — Pillotalk Studio's colors, edge highlight and shadows,
    shared by the studio (its .pt-app root) and the docs examples (each
    .doc-example), so the two wear one look. Opt in with `plate-theme` on the
    element the plates sit in.
@@ -143,10 +143,10 @@
   background: var(--ctl-btn);
 }
 /* ---- A lone Platter in a capsule: the studio's view switcher ----------------
-   Three colours and no more: the plate, its ink, and the accent. A Platter
+   Three colors and no more: the plate, its ink, and the accent. A Platter
    brings a tray of its own, which inside a capsule is a second ground ringed
    by the first — dropped, so the segments sit straight on the plate, and the
-   lit one's label takes the plate's colour rather than a fourth. (A toolbar's
+   lit one's label takes the plate's color rather than a fourth. (A toolbar's
    Platters keep their trays, above.) */
 .plate-theme .plate-capsule > .pp-platter {
   background: transparent;

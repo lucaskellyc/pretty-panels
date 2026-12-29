@@ -12,6 +12,7 @@
 
 import type { FC } from 'react';
 import {
+  ColorPickerExample,
   DockPanelExample,
   GaugeExample,
   GaugeRowExample,
@@ -96,6 +97,21 @@ export interface DocPage {
 // ---- Page registry --------------------------------------------------------
 
 export const pages: DocPage[] = [
+  {
+    slug: 'color-picker',
+    name: 'Color Picker',
+    family: 'Inputs',
+    summary: 'The color Vector folded into one capsule: painted with the color and set with its hex, the width of the three RGB fields. Press it for a popover with a saturation / brightness pad, a hue strip, the RGB channels as a color Vector, and the hex as text. It works in HSV and keeps that itself, so a grey or black keeps the hue it had on the way there.',
+    Example: ColorPickerExample,
+    props: [
+      { name: 'value', type: 'string', required: true, description: 'The color as #rrggbb. A three-digit #rgb is read too.' },
+      { name: 'onChange', type: '(hex: string) => void', required: true, description: 'Called with the next color, always as six-digit lower-case #rrggbb.' },
+      { name: 'label', type: 'ReactNode', description: 'Bold row label.' },
+      { name: 'hint', type: 'ReactNode', description: 'Secondary hint line under the label.' },
+      { name: 'disabled', type: 'boolean', default: 'false', description: 'Dim the capsule and block opening.' },
+      { name: 'ref', type: 'Ref<HTMLButtonElement>', description: 'Forwarded to the capsule button.' },
+    ],
+  },
   {
     slug: 'command-palette',
     name: 'Command Palette',
@@ -307,7 +323,7 @@ export const pages: DocPage[] = [
       { name: 'striped', type: 'boolean', description: 'Candy-stripe the fill. Unset, the stripes come on by themselves once the bar is full or indeterminate.' },
       { name: 'label', type: 'string', description: 'Accessible name, when nothing on screen labels the bar.' },
       { name: 'labelledBy', type: 'string', description: 'Id of the element that labels the bar, when something on screen does.' },
-      { name: 'className', type: 'string', description: 'Extra class names on the track. Recolour it with --pp-progress-track and --pp-progress-fill.' },
+      { name: 'className', type: 'string', description: 'Extra class names on the track. Recolor it with --pp-progress-track and --pp-progress-fill.' },
       { name: 'ref', type: 'Ref<HTMLDivElement>', description: 'Forwarded to the `role="progressbar"` capsule.' },
     ],
   },

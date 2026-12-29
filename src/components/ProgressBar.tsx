@@ -22,7 +22,7 @@ export interface ProgressBarProps {
  * display. When the fill reaches the end it turns to animated candy stripes,
  * the barber-pole that says the last of the work is still settling.
  *
- * Track and fill colours come from `--pp-progress-track` and
+ * Track and fill colors come from `--pp-progress-track` and
  * `--pp-progress-fill`, so a surface with its own ground (the SplashScreen's
  * artwork) can restyle it without a new prop.
  */

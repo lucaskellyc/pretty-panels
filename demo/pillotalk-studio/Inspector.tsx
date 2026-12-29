@@ -33,8 +33,8 @@ interface InspectorProps {
   /** Open a saved document, or save the work as one. */
   onOpen: () => void;
   onSave: () => void;
-  /** Start over from an empty project. */
-  onReset: () => void;
+  /** Back to the start screen, which can pick the work up again. */
+  onHome: () => void;
 }
 
 const units = (v: number) => `${Math.round(v)} u`;
@@ -204,7 +204,7 @@ export function Inspector({
   onExport,
   onOpen,
   onSave,
-  onReset,
+  onHome,
 }: InspectorProps) {
   const cap = sharedCap(project);
   const drawn = CHARSET.filter((c) => isDrawn(project.glyphs[c])).length;
@@ -307,6 +307,9 @@ export function Inspector({
             <TextButton label="Save document" onClick={onSave}>
               Save…
             </TextButton>
+            <TextButton label="Main Menu" onClick={onHome}>
+              Main Menu
+            </TextButton>
           </div>
           <p className="pt-empty">Glyphs, timeline and canvas, as one .pillotalk file.</p>
         </Section>
@@ -320,9 +323,6 @@ export function Inspector({
             </TextButton>
             <TextButton label="Export .otf" disabled={drawn === 0} onClick={onExport}>
               Export .otf
-            </TextButton>
-            <TextButton label="Reset" onClick={onReset}>
-              Reset
             </TextButton>
           </div>
           <p className="pt-empty">

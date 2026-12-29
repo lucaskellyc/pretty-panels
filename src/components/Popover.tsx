@@ -185,7 +185,7 @@ function place(
  * A surface that floats over the work, anchored to something in it.
  *
  * It is the mechanism a `Menu` is built on, and it holds anything: a few
- * controls, a colour picker, a form. Three jobs, and deliberately no fourth —
+ * controls, a color picker, a form. Three jobs, and deliberately no fourth —
  *
  * - **It stays on screen.** The surface hangs off `side` / `align` and is flipped
  *   and shifted from there as the room runs out (see `place`); a surface too

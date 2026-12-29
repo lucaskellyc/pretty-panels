@@ -5,7 +5,8 @@ import { families, pages, type DocPage } from './catalog';
 import { PropsList } from './pages';
 import { Icon, Toolbar, type IconName } from '../src';
 import { version } from '../package.json';
-import pillotalkIconUrl from './pillotalk-studio/assets/logo.jpg';
+import pillotalkIconUrl from './pillotalk-studio/assets/splash-icon.jpg';
+import refractionIconUrl from './refraction-studio/assets/mark.jpg';
 
 const GITHUB = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -207,7 +208,7 @@ export function App() {
               <nav>
                 {families.map((f) => (
                   // `data-family` tints the pills in the family's hue — the same
-                  // one its catalog cell wears — so the grouping reads by colour
+                  // one its catalog cell wears — so the grouping reads by color
                   // as well as by caption.
                   <div className="nav-family" data-family={f.label} key={f.label}>
                     <div className="nav-family-title">{f.label}</div>
@@ -327,7 +328,7 @@ function DocPageView({ page }: { page: DocPage }) {
   );
 }
 
-/** A mock's tone: how far its ground mixes toward the text colour, or with
+/** A mock's tone: how far its ground mixes toward the text color, or with
  *  `light`, toward the light gradient stop. */
 type MockPlace = { amt: string; light?: boolean };
 
@@ -677,7 +678,7 @@ function SortMenu({ value, onChange }: { value: CatalogSort; onChange: (s: Catal
 }
 
 /** One component's card. `data-family` tints it in its family's hue, so a
- *  card keeps its colour when a name sort takes it out of its family's cell. */
+ *  card keeps its color when a name sort takes it out of its family's cell. */
 function CatalogCard({ page }: { page: DocPage }) {
   return (
     <li data-family={page.family}>
@@ -838,10 +839,13 @@ function Overview() {
           feature card apiece, wider and louder than a component's, since it's
           the kit put to work rather than one part of it. */}
       <section className="experiments">
-        <h3 className="catalog-count experiments-title">Experiments</h3>
+        <h3 className="catalog-count experiments-title">Demos</h3>
         {/* Not a link itself: only the Open pill goes anywhere. */}
         <div className="experiment-card">
-          <img className="experiment-icon" src={pillotalkIconUrl} width={64} height={64} alt="" />
+          {/* Wrapped so demo.css can lay the edge highlight over the image. */}
+          <span className="experiment-icon">
+            <img src={pillotalkIconUrl} width={64} height={64} alt="" />
+          </span>
           <div className="experiment-text">
             <span className="experiment-title">Pillotalk Studio</span>
             <span className="experiment-desc">
@@ -854,6 +858,27 @@ function Overview() {
             target="_blank"
             rel="noreferrer"
             aria-label="Open Pillotalk Studio"
+          >
+            <span className="experiment-open-label">Open</span>
+            {OPEN_ICON}
+          </a>
+        </div>
+        <div className="experiment-card">
+          <span className="experiment-icon">
+            <img src={refractionIconUrl} width={64} height={64} alt="" />
+          </span>
+          <div className="experiment-text">
+            <span className="experiment-title">Refraction Studio</span>
+            <span className="experiment-desc">
+              Lay refracting glass over a picture or video, animate it on a timeline, and export it as a video.
+            </span>
+          </div>
+          <a
+            className="experiment-open"
+            href={`${import.meta.env.BASE_URL}refraction-studio/`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open Refraction Studio"
           >
             <span className="experiment-open-label">Open</span>
             {OPEN_ICON}

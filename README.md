@@ -71,7 +71,7 @@ the end and crushes every token to black or white.
 The capsule surfaces are the exception. `--ctl-track`, `--ctl-accent` and their
 hover variants are pinned to fixed lightnesses rather than riding the plate,
 because the labels on them (`--ctl-on-track`) are pinned bright in both
-polarities — white-on-track is the design language. A pinned text colour needs a
+polarities — white-on-track is the design language. A pinned text color needs a
 ground that stays deep, so those five tokens take hue and saturation from the
 knobs but keep their own lightness. It means capsules look much the same on a
 light plate as a dark one: the plate changes, the hardware on it doesn't.

@@ -12,12 +12,13 @@ export default defineConfig({
   build: {
     outDir: '../dist-demo',
     emptyOutDir: true,
-    // Two pages: the docs, and Pillotalk Studio — an app built on the kit,
-    // served at /pretty-panels/pillotalk-studio/.
+    // The docs, and the apps built on the kit, each served under its own name:
+    // /pretty-panels/pillotalk-studio/ and /pretty-panels/refraction-studio/.
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'demo/index.html'),
         'pillotalk-studio': resolve(__dirname, 'demo/pillotalk-studio/index.html'),
+        'refraction-studio': resolve(__dirname, 'demo/refraction-studio/index.html'),
       },
     },
   },
