@@ -9,6 +9,15 @@ export const MAX_SECONDS = 10;
 /** The frame showing at `time`: the clip repeats for as long as the timeline runs. */
 export const frameAt = (clip: { count: number }, time: number) => Math.floor(time * VIDEO_FPS + 1e-4) % clip.count;
 
+/** Where a clip stretched to play `loops` times over `duration` is at `time`: the
+ *  frame, and how far on towards the next (0–1), so its last frame meets the
+ *  timeline's end. */
+export function stretchedFrameAt(clip: { count: number }, time: number, duration: number, loops: number) {
+  const at = (time / duration) * loops * clip.count + 1e-4;
+  const whole = Math.floor(at);
+  return { frame: whole % clip.count, blend: at - whole < 2e-4 ? 0 : at - whole };
+}
+
 /** The next `type` event, or a failure if the video errors or stalls. */
 const next = (video: HTMLVideoElement, type: string) =>
   new Promise<void>((resolve, reject) => {

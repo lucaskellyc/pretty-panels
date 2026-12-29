@@ -2,17 +2,17 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Poi
 import { resolveProject } from './channels';
 import { ClipPlayer, type Clip } from './clip';
 import type { Matte } from './matte';
-import type { Ball, Project } from './model';
-import { liveBalls, phaseAt, waves } from './motion';
+import type { Metaball, Project } from './model';
+import { liveMetaballs, phaseAt, waves } from './motion';
 import { Renderer } from './renderer';
 import { timeline } from './timeline';
-import { frameAt } from './video';
+import { frameAt, stretchedFrameAt } from './video';
 import { useTouchTap, type FitView } from './view';
 
 /**
  * The full-bleed stage: the composition at the playhead, on a WebGL canvas,
- * with the ball outlines over it. Follows the playhead itself, so playing
- * doesn't re-render the panels. Drag a ball to move it, its rim to resize it;
+ * with the metaball outlines over it. Follows the playhead itself, so playing
+ * doesn't re-render the panels. Drag a metaball to move it, its rim to resize it;
  * double-click the composition to add one, or outside it to return to the fit.
  */
 interface StageProps {
@@ -32,12 +32,14 @@ interface StageProps {
 
 /** A press that travels less than this is a click, not a pan. */
 const CLICK_SLOP = 3;
-/** How near the selected ball's rim, in screen pixels, a press resizes it. */
+/** How near the selected metaball's rim, in screen pixels, a press resizes it. */
 const RIM = 7;
+/** The same for a finger, which lands less precisely. */
+const TOUCH_RIM = 16;
 
 type Drag =
-  | { kind: 'pan'; x: number; y: number; travel: number }
-  | { kind: 'move' | 'size'; x: number; y: number; ball: Ball; live: Ball };
+  | { kind: 'pan'; id: number; x: number; y: number; travel: number }
+  | { kind: 'move' | 'size'; id: number; x: number; y: number; metaball: Metaball; live: Metaball };
 
 export function Stage({ project, image, clip, status, matte, fitView, selected, onSelect, onMove, onResize, onAdd }: StageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -53,9 +55,9 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
   const time = timeline.transport.useSelect((s) => s.time);
   const shown = resolveProject(project, { tracks: doc.tracks, muted }, time);
   const phase = phaseAt(shown, time, doc.duration);
-  /** The matte shaping the glass. Asked for but not there, the balls stand in. */
-  const shape = shown.glassSource === 'balls' ? null : matte;
-  const balls = shape && shown.glassSource === 'matte' ? [] : liveBalls(shown, phase);
+  /** The matte shaping the glass. Asked for but not there, the metaballs stand in. */
+  const shape = shown.glassSource === 'metaballs' ? null : matte;
+  const metaballs = shape && shown.glassSource === 'matte' ? [] : liveMetaballs(shown, phase);
   /** The composition's centre on the stage: the room above the timeline's. */
   const cx = box.width / 2 + view.x;
   const cy = (box.height - under) / 2 + view.y;
@@ -106,7 +108,10 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
         const frame = player.current?.frame(frameAt(clip, time));
         if (frame) renderer.current.setImage(frame);
       } else renderer.current.setImage(shown.bgKind === 'image' ? image : null);
-      renderer.current.draw(shown, balls, waves(shown, phase), shape && { matte: shape, frame: frameAt(shape, time) }, {
+      renderer.current.draw(shown, metaballs, waves(shown, phase), shape && {
+        matte: shape,
+        ...(shown.matteLoops > 0 ? stretchedFrameAt(shape, time, doc.duration, shown.matteLoops) : { frame: frameAt(shape, time) }),
+      }, {
         width: w,
         height: h,
         originX: (cx - (shown.width / 2) * scale) * dpr,
@@ -127,36 +132,50 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
     return { x: (e.clientX - b.left - cx) / scale, y: (e.clientY - b.top - cy) / scale };
   };
 
-  /** What is under the pointer: the selected ball's rim first, else the ball
+  /** What is under the pointer: the selected metaball's rim first, else the metaball
    *  whose centre is relatively nearest. */
-  const hit = (e: { clientX: number; clientY: number }): { live: Ball; rim: boolean } | null => {
+  const hit = (e: { clientX: number; clientY: number }, rim = RIM): { live: Metaball; rim: boolean } | null => {
     const at = toComp(e);
-    const from = (b: Ball) => Math.hypot(at.x - b.x, at.y - b.y);
-    const sel = balls.find((b) => b.id === selected);
-    if (sel && Math.abs(from(sel) - sel.r) * scale < RIM) return { live: sel, rim: true };
-    const inside = balls.filter((b) => from(b) < b.r).sort((a, b) => from(a) / a.r - from(b) / b.r);
+    const from = (b: Metaball) => Math.hypot(at.x - b.x, at.y - b.y);
+    const sel = metaballs.find((b) => b.id === selected);
+    if (sel && Math.abs(from(sel) - sel.r) * scale < rim) return { live: sel, rim: true };
+    const inside = metaballs.filter((b) => from(b) < b.r).sort((a, b) => from(a) / a.r - from(b) / b.r);
     return inside.length ? { live: inside[0], rim: false } : null;
   };
 
   const lastTouch = useRef({ clientX: 0, clientY: 0 });
   const tap = useTouchTap(() => onSelect(hit(lastTouch.current)?.live.id ?? null));
 
+  /** A finger that landed on a metaball, taken from useFitView's pan and pinch
+   *  (its native listener runs before React's) to drag the metaball instead. */
+  const touchMetaball = useRef<number | null>(null);
+  fitView.grab.current = (e) => {
+    if (drag.current || !hit(e, TOUCH_RIM)) return false;
+    touchMetaball.current = e.pointerId;
+    return true;
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
-    lastTouch.current = { clientX: e.clientX, clientY: e.clientY };
-    if (tap.down(e) || e.button !== 0) return;
+    // One drag at a time; a second finger during it does nothing.
+    if (drag.current) return;
+    const touch = e.pointerType === 'touch';
+    if (!(touch && touchMetaball.current === e.pointerId)) {
+      lastTouch.current = { clientX: e.clientX, clientY: e.clientY };
+      if (tap.down(e) || e.button !== 0) return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
-    const h = hit(e);
+    const h = hit(e, touch ? TOUCH_RIM : RIM);
     if (!h) {
-      drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, travel: 0 };
+      drag.current = { kind: 'pan', id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0 };
       return;
     }
     onSelect(h.live.id);
-    const ball = shown.balls.find((b) => b.id === h.live.id)!;
-    drag.current = { kind: h.rim ? 'size' : 'move', x: e.clientX, y: e.clientY, ball, live: h.live };
+    const metaball = shown.metaballs.find((b) => b.id === h.live.id)!;
+    drag.current = { kind: h.rim ? 'size' : 'move', id: e.pointerId, x: e.clientX, y: e.clientY, metaball, live: h.live };
   };
 
   const onPointerMove = (e: PointerEvent) => {
-    if (tap.move(e)) return;
+    if (drag.current?.id !== e.pointerId && tap.move(e)) return;
     const d = drag.current;
     if (!d || e.buttons === 0) {
       drag.current = null;
@@ -172,16 +191,17 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
       d.travel += Math.abs(dx) + Math.abs(dy);
       fitView.pan(dx, dy);
     } else if (d.kind === 'move') {
-      if (dx || dy) onMove(d.ball.id, Math.round(d.ball.x + dx / scale), Math.round(d.ball.y + dy / scale));
+      if (dx || dy) onMove(d.metaball.id, Math.round(d.metaball.x + dx / scale), Math.round(d.metaball.y + dy / scale));
     } else {
       const at = toComp(e);
       const r = Math.hypot(at.x - d.live.x, at.y - d.live.y);
-      onResize(d.ball.id, Math.round((r * d.ball.r) / d.live.r));
+      onResize(d.metaball.id, Math.round((r * d.metaball.r) / d.live.r));
     }
   };
 
   const onPointerUp = (e: PointerEvent) => {
-    if (tap.up(e)) return;
+    if (touchMetaball.current === e.pointerId) touchMetaball.current = null;
+    if (drag.current?.id !== e.pointerId && tap.up(e)) return;
     const d = drag.current;
     drag.current = null;
     if (d?.kind === 'pan' && d.travel < CLICK_SLOP) onSelect(null);
@@ -190,7 +210,7 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
   const onDoubleClick = (e: MouseEvent) => {
     if (hit(e)) return;
     const at = toComp(e);
-    // A matte alone has no balls to add to; outside the frame still refits.
+    // A matte alone has no metaballs to add to; outside the frame still refits.
     const inside = Math.abs(at.x) <= project.width / 2 && Math.abs(at.y) <= project.height / 2;
     if (inside && shape && shown.glassSource === 'matte') return;
     if (inside) onAdd(at.x, at.y);
@@ -211,7 +231,7 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
     >
       <canvas ref={canvasRef} className="st-canvas" role="img" aria-label="Composition" />
       <svg className="st-overlay" width={box.width} height={box.height} aria-hidden>
-        {balls
+        {metaballs
           .filter((b) => b.id === selected || b.id === hover?.id)
           .map((b) => (
             <g key={b.id} className={b.id === selected ? 'st-ring is-selected' : 'st-ring'}>

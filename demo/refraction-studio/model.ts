@@ -1,14 +1,14 @@
 /**
  * The document: a background layer and a glass layer over it. The glass is
  * a set of metaballs that merge into one surface. One plain JSON object, edited
- * immutably. Lengths are composition pixels; a ball's x and y are measured from
+ * immutably. Lengths are composition pixels; a metaball's x and y are measured from
  * the composition's centre, so changing the frame keeps the layout.
  */
 export type BgKind = 'stripes' | 'gradient' | 'dots' | 'grid' | 'image' | 'video';
 /** Whether the fill is a picked file, not a pattern drawn from the colors. */
 export const isPicture = (kind: BgKind) => kind === 'image' || kind === 'video';
-/** What the glass is shaped by: its balls, a matte, or the two run together. */
-export type GlassSource = 'balls' | 'matte' | 'both';
+/** What the glass is shaped by: its metaballs, a matte, or the two run together. */
+export type GlassSource = 'metaballs' | 'matte' | 'both';
 /** How the shadow darkens the background. The shader takes the index. */
 export const SHADOW_BLENDS = ['multiply', 'colorBurn', 'linearBurn', 'overlay', 'softLight'] as const;
 export type ShadowBlend = (typeof SHADOW_BLENDS)[number];
@@ -23,13 +23,13 @@ export type FillBlend = (typeof FILL_BLENDS)[number];
 /** The lights as the glass would reflect them, or bars with round ends. */
 export type HighlightStyle = 'reflection' | 'rounded';
 
-export interface Ball {
+export interface Metaball {
   id: string;
   name: string;
   x: number;
   y: number;
   r: number;
-  /** How much of the document's drift this ball takes: 0 pins it. */
+  /** How much of the document's drift this metaball takes: 0 pins it. */
   wander: number;
 }
 
@@ -58,9 +58,12 @@ export interface Project {
   matteSmooth: number;
   /** 1 fits the whole matte in the frame. */
   matteScale: number;
+  /** Times the matte plays per timeline, stretched to fit so it loops with the
+   *  goo. 0 plays it at its own speed. */
+  matteLoops: number;
 
-  balls: Ball[];
-  /** How far apart balls reach for each other. */
+  metaballs: Metaball[];
+  /** How far apart metaballs reach for each other. */
   goo: number;
   drift: number;
   waveHeight: number;
@@ -68,7 +71,7 @@ export interface Project {
   /** Whole cycles of drift and waves over the timeline, so it always loops. */
   cycles: number;
 
-  /** Zoom of the background through the glass, about each ball's own centre
+  /** Zoom of the background through the glass, about each metaball's own centre
    *  (a matte's is the frame's). 1 is none. */
   magnify: number;
   ior: number;
@@ -118,7 +121,7 @@ export interface Project {
   strokeSeed: number;
 }
 
-export const MAX_BALLS = 32;
+export const MAX_METABALLS = 32;
 
 export const FRAME_PRESETS = [
   { label: 'Square', width: 1080, height: 1080 },
@@ -127,7 +130,23 @@ export const FRAME_PRESETS = [
   { label: 'Wide', width: 1920, height: 1080 },
 ];
 
-const ball = (n: number, x: number, y: number, r: number, wander = 1): Ball => ({ id: `b${n}`, name: `Ball ${n}`, x, y, r, wander });
+const metaball = (n: number, x: number, y: number, r: number, wander = 1): Metaball => ({ id: `b${n}`, name: `Metaball ${n}`, x, y, r, wander });
+
+/** A project saved before balls were called metaballs, brought up to date:
+ *  `balls` becomes `metaballs`, the glass source of that name follows, and
+ *  default names ("Ball 3") are renamed. Anything else passes through. */
+export function migrateProject<T>(raw: T): T {
+  if (!raw || typeof raw !== 'object') return raw;
+  const { balls, ...rest } = raw as Record<string, unknown>;
+  const p: Record<string, unknown> = Array.isArray(balls) && !('metaballs' in rest) ? { ...rest, metaballs: balls } : { ...(raw as Record<string, unknown>) };
+  if (p.glassSource === 'balls') p.glassSource = 'metaballs';
+  if (Array.isArray(p.metaballs)) {
+    p.metaballs = p.metaballs.map((b: { name?: unknown }) =>
+      typeof b?.name === 'string' && /^Ball \d+$/.test(b.name) ? { ...b, name: `Meta${b.name.toLowerCase()}` } : b,
+    );
+  }
+  return p as T;
+}
 
 export const createProject = (): Project => ({
   width: 1080,
@@ -140,17 +159,18 @@ export const createProject = (): Project => ({
   bgShift: 0,
   bgBlur: 0,
   bgDim: 0,
-  glassSource: 'balls',
+  glassSource: 'metaballs',
   matteThreshold: 0.5,
   matteInvert: false,
   matteSmooth: 20,
   matteScale: 1,
-  balls: [
-    ball(1, -250, -70, 175),
-    ball(2, 10, 60, 210),
-    ball(3, 270, -60, 150),
-    ball(4, 150, 290, 95, 1.6),
-    ball(5, -160, -320, 80, 1.8),
+  matteLoops: 0,
+  metaballs: [
+    metaball(1, -250, -70, 175),
+    metaball(2, 10, 60, 210),
+    metaball(3, 270, -60, 150),
+    metaball(4, 150, 290, 95, 1.6),
+    metaball(5, -160, -320, 80, 1.8),
   ],
   goo: 45,
   drift: 80,
@@ -191,8 +211,8 @@ export const createProject = (): Project => ({
   strokeSeed: 1,
 });
 
-/** A new ball at a point, numbered past every one there is. */
-export function newBall(p: Project, x = 0, y = 0): Ball {
-  const n = 1 + Math.max(0, ...p.balls.map((b) => Number(b.id.slice(1)) || 0));
-  return ball(n, Math.round(x), Math.round(y), 120);
+/** A new metaball at a point, numbered past every one there is. */
+export function newMetaball(p: Project, x = 0, y = 0): Metaball {
+  const n = 1 + Math.max(0, ...p.metaballs.map((b) => Number(b.id.slice(1)) || 0));
+  return metaball(n, Math.round(x), Math.round(y), 120);
 }

@@ -1,4 +1,4 @@
-import { FILL_BLENDS, isPicture, SHADOW_BLENDS, type Ball, type BgKind, type Project } from './model';
+import { FILL_BLENDS, isPicture, SHADOW_BLENDS, type Metaball, type BgKind, type Project } from './model';
 import { findCorners, trace, type Corners } from './corners';
 import { findHighlights } from './highlights';
 import { PAD, type Matte } from './matte';
@@ -143,24 +143,29 @@ export class Renderer {
     return this.outline;
   }
 
-  /** `balls` and `waves` are the goo at this moment (motion.ts); `matte` is the
-   *  one shaping the glass, if any, and which of its frames. */
-  draw(p: Project, balls: Ball[], waves: Float32Array, matte: { matte: Matte; frame: number } | null, place: Placement) {
+  /** `metaballs` and `waves` are the goo at this moment (motion.ts); `matte` is the
+   *  one shaping the glass, if any, and which of its frames. A `blend` over 0 moves
+   *  that far on towards the next frame, its edges morphing across. */
+  draw(p: Project, metaballs: Metaball[], waves: Float32Array, matte: { matte: Matte; frame: number; blend?: number } | null, place: Placement) {
     const { gl } = this;
     if (gl.isContextLost()) return;
     const res = this.drawBackground(p);
     let field: WebGLTexture | null = null;
+    let next: WebGLTexture | null = null;
+    const blend = matte && matte.matte.count > 1 ? Math.min(1, Math.max(0, matte.blend ?? 0)) : 0;
     /** Composition pixels to one of the matte's. */
     let texel = 1;
     if (matte) {
       const { matte: m, frame } = matte;
       texel = Math.max(1e-3, Math.min(p.width / (m.width - PAD * 2), p.height / (m.height - PAD * 2)) * p.matteScale);
       this.field ??= new MatteField(gl);
-      field = this.field.update(m, frame, p.matteThreshold, p.matteInvert, p.matteSmooth / 2 / texel);
+      const smooth = p.matteSmooth / 2 / texel;
+      field = this.field.update(m, frame, p.matteThreshold, p.matteInvert, smooth);
+      if (blend > 1e-3) next = this.field.update(m, (frame + 1) % m.count, p.matteThreshold, p.matteInvert, smooth, field);
     }
     const { program, at } = this.glass;
     const f = (name: string, v: number) => gl.uniform1f(at(name), v);
-    const live = balls.filter((b) => b.r >= 1);
+    const live = metaballs.filter((b) => b.r >= 1);
     gl.useProgram(program);
     gl.viewport(0, 0, place.width, place.height);
     gl.activeTexture(gl.TEXTURE0);
@@ -169,11 +174,15 @@ export class Renderer {
     if (field) {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, field);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, next ?? field);
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform2f(at('uMatteSize'), matte!.matte.width, matte!.matte.height);
       f('uMatteTexel', texel);
     }
     gl.uniform1i(at('uMatte'), field ? 1 : 0);
+    gl.uniform1i(at('uMatteNext'), field ? 2 : 0);
+    f('uMatteBlend', next ? blend : 0);
     gl.uniform1i(at('uHasMatte'), field ? 1 : 0);
     gl.uniform2f(at('uRes'), place.width, place.height);
     gl.uniform2f(at('uOrigin'), place.originX, place.originY);
@@ -183,7 +192,7 @@ export class Renderer {
     f('uBlur', p.bgBlur);
     f('uDim', p.bgDim);
     gl.uniform1i(at('uCount'), live.length);
-    if (live.length) gl.uniform4fv(at('uBalls'), live.flatMap((b) => [b.x, b.y, b.r, 0]));
+    if (live.length) gl.uniform4fv(at('uMetaballs'), live.flatMap((b) => [b.x, b.y, b.r, 0]));
     gl.uniform4fv(at('uWaves'), waves);
     f('uGoo', Math.max(1, p.goo));
     f('uMagnify', Math.max(0.1, p.magnify));
@@ -208,7 +217,7 @@ export class Renderer {
     f('uStrokeLength', Math.max(1, p.strokeLength));
     const drawn = p.highlightStyle === 'rounded';
     const cornered = p.stroke > 0 && p.strokeCorner > 0;
-    const outline = matte && (drawn || cornered) ? this.outlineOf(matte.matte, matte.frame, p) : null;
+    const outline = matte && (drawn || cornered) ? this.outlineOf(matte.matte, blend >= 0.5 ? (matte.frame + 1) % matte.matte.count : matte.frame, p) : null;
     const corners = outline && cornered ? (outline.corners ??= findCorners(outline.loops)) : null;
     f('uStrokeCorner', corners ? p.strokeCorner : 0);
     f('uCornerSoft', p.matteSmooth);

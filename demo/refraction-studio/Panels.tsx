@@ -1,6 +1,6 @@
 import { ColorPicker, KeyRow, Section, Select, Slider, Stepper, TextButton, Toggle } from '../../src';
-import { BALL_CHANNELS, ballProp, channelOf, type AnimProp, type BallField } from './channels';
-import { FRAME_PRESETS, isPicture, MAX_BALLS, type BgKind, type FillBlend, type GlassSource, type HighlightStyle, type Project, type ShadowBlend } from './model';
+import { METABALL_CHANNELS, metaballProp, channelOf, type AnimProp, type MetaballField } from './channels';
+import { FRAME_PRESETS, isPicture, MAX_METABALLS, type BgKind, type FillBlend, type GlassSource, type HighlightStyle, type Project, type ShadowBlend } from './model';
 import { timeline } from './timeline';
 
 /** The two plates' contents. `shown` is the document at the playhead; `edit`
@@ -34,7 +34,7 @@ const BG_KINDS: { value: BgKind; label: string }[] = [
 ];
 
 const GLASS_SOURCES: { value: GlassSource; label: string }[] = [
-  { value: 'balls', label: 'Balls' },
+  { value: 'metaballs', label: 'Metaballs' },
   { value: 'matte', label: 'Matte' },
   { value: 'both', label: 'Both, merged' },
 ];
@@ -120,9 +120,9 @@ export function CompositionPanel({
   const picture = isPicture(shown.bgKind);
   return (
     <>
-      <Section title="Balls">
-        <div className="st-outline" role="listbox" aria-label="Balls">
-          {shown.balls.map((b) => (
+      <Section title="Metaballs">
+        <div className="st-outline" role="listbox" aria-label="Metaballs">
+          {shown.metaballs.map((b) => (
             <button
               key={b.id}
               type="button"
@@ -133,13 +133,13 @@ export function CompositionPanel({
               onClick={() => onPick(b.id)}
             >
               <span className="st-outline-name">{b.name}</span>
-              <span className="st-outline-meta">{BALL_CHANNELS.r.format(b.r)}</span>
+              <span className="st-outline-meta">{METABALL_CHANNELS.r.format(b.r)}</span>
             </button>
           ))}
         </div>
         <div className="st-actions">
-          <TextButton label="Add a ball" onClick={onAdd} disabled={shown.balls.length >= MAX_BALLS}>
-            Add ball
+          <TextButton label="Add a metaball" onClick={onAdd} disabled={shown.metaballs.length >= MAX_METABALLS}>
+            Add metaball
           </TextButton>
         </div>
       </Section>
@@ -217,6 +217,7 @@ export function GlassPanel({
   shown,
   selected,
   matteName,
+  matteFrames,
   matteNote,
   matteBusy,
   edit,
@@ -229,24 +230,26 @@ export function GlassPanel({
   onDelete: (id: string) => void;
   /** The matte's file name, or empty with none loaded. */
   matteName: string;
+  /** How many frames the matte has: one for a still. */
+  matteFrames: number;
   matteNote: string;
   matteBusy: boolean;
   onMatte: () => void;
 }) {
-  const ball = shown.balls.find((b) => b.id === selected);
-  const row = (field: BallField, range?: [number, number]) =>
-    ball && <Channel prop={ballProp(field, ball.id)} value={ball[field]} range={range} />;
+  const metaball = shown.metaballs.find((b) => b.id === selected);
+  const row = (field: MetaballField, range?: [number, number]) =>
+    metaball && <Channel prop={metaballProp(field, metaball.id)} value={metaball[field]} range={range} />;
   return (
     <>
-      {ball && (
-        <Section title={ball.name}>
+      {metaball && (
+        <Section title={metaball.name}>
           {row('r')}
           {row('x', [-shown.width / 2, shown.width / 2])}
           {row('y', [-shown.height / 2, shown.height / 2])}
           {row('wander')}
           <div className="st-actions">
-            <TextButton label={`Delete ${ball.name}`} onClick={() => onDelete(ball.id)}>
-              Delete ball
+            <TextButton label={`Delete ${metaball.name}`} onClick={() => onDelete(metaball.id)}>
+              Delete metaball
             </TextButton>
           </div>
         </Section>
@@ -258,7 +261,7 @@ export function GlassPanel({
           options={GLASS_SOURCES}
           onChange={(v) => edit({ glassSource: v as GlassSource })}
         />
-        {(shown.glassSource !== 'balls' || matteBusy || matteNote) && (
+        {(shown.glassSource !== 'metaballs' || matteBusy || matteNote) && (
           <>
             <div className="st-actions">
               <TextButton label="Choose a matte" onClick={onMatte} disabled={matteBusy}>
@@ -270,12 +273,24 @@ export function GlassPanel({
             </p>
           </>
         )}
-        {shown.glassSource !== 'balls' && matteName && (
+        {shown.glassSource !== 'metaballs' && matteName && (
           <>
             <Channel prop="matteScale" value={shown.matteScale} />
             <Channel prop="matteThreshold" value={shown.matteThreshold} />
             <Channel prop="matteSmooth" value={shown.matteSmooth} />
             <Toggle label="Invert" hint="Black becomes glass" checked={shown.matteInvert} onChange={(matteInvert) => edit({ matteInvert })} />
+            {matteFrames > 1 && (
+              <Stepper
+                label="Loops"
+                hint={shown.matteLoops > 0 ? 'Per timeline, stretched to fit' : 'At its own speed'}
+                value={shown.matteLoops}
+                step={1}
+                min={0}
+                max={12}
+                format={(v) => (Math.round(v) > 0 ? `${Math.round(v)}×` : 'Own')}
+                onChange={(v) => edit({ matteLoops: Math.round(v) })}
+              />
+            )}
           </>
         )}
       </Section>
@@ -323,7 +338,7 @@ export function GlassPanel({
       <Section title="Stroke">
         <Channel prop="stroke" value={shown.stroke} />
         <ColorPicker label="Stroke color" value={shown.strokeColor} onChange={(strokeColor) => edit({ strokeColor })} />
-        {shown.glassSource !== 'balls' && <Channel prop="strokeCorner" value={shown.strokeCorner} />}
+        {shown.glassSource !== 'metaballs' && <Channel prop="strokeCorner" value={shown.strokeCorner} />}
         <Channel prop="strokeTaper" value={shown.strokeTaper} />
         <Channel prop="strokeLength" value={shown.strokeLength} />
         <div className="st-actions">

@@ -59,7 +59,7 @@ void main() {
 /**
  * The composition: the background, and the glass over it.
  *
- * Each ball is a paraboloid that is about a distance near its rim and smooth at
+ * Each metaball is a paraboloid that is about a distance near its rim and smooth at
  * its centre. A matte, if there is one, brings its own distances (matteField.ts).
  * A soft minimum joins them all into one field (negative inside), and
  * that field's depth drives a rounded height profile. Its slope gives the
@@ -76,10 +76,12 @@ uniform sampler2D uBg;
 uniform float uBgRes;          // background texels per composition pixel
 uniform float uBlur, uDim;     // the background around the glass only
 uniform int uCount;
-uniform vec4 uBalls[32];
+uniform vec4 uMetaballs[32];
 uniform vec4 uWaves[3];
 uniform bool uHasMatte;
 uniform sampler2D uMatte;      // distance and its gradient, in texels
+uniform sampler2D uMatteNext;  // the same for the next frame,
+uniform float uMatteBlend;     // mixed in this far
 uniform vec2 uMatteSize;
 uniform float uMatteTexel;     // composition pixels per texel
 uniform float uGoo, uMagnify, uIor, uThickness, uBevel, uGap, uDispersion, uFrost;
@@ -114,14 +116,14 @@ vec2 bent(vec2 p) {
 }
 
 // The surface field at p, and its gradient. 'centre' is what the glass here
-// magnifies about: the balls' centres (a matte's is the frame's), mixed as the
+// magnifies about: the metaballs' centres (a matte's is the frame's), mixed as the
 // surface is, so the zoom flows across a merge without a seam.
 vec3 field(vec2 p, out vec2 centre) {
   vec2 q = bent(p);
   float lo = 1e9;
   for (int i = 0; i < uCount; i++) {
-    vec2 d = q - uBalls[i].xy;
-    float r = uBalls[i].z;
+    vec2 d = q - uMetaballs[i].xy;
+    float r = uMetaballs[i].z;
     lo = min(lo, 0.5 * (dot(d, d) / r - r));
   }
   vec3 matte = vec3(0);
@@ -129,6 +131,8 @@ vec3 field(vec2 p, out vec2 centre) {
     vec2 t = q / uMatteTexel + uMatteSize * 0.5;
     vec2 in_ = clamp(t, vec2(0.5), uMatteSize - 0.5);
     matte = textureLod(uMatte, in_ / uMatteSize, 0.0).xyz;
+    // Distances mix into a morph: the edge glides between frames.
+    if (uMatteBlend > 0.0) matte = mix(matte, textureLod(uMatteNext, in_ / uMatteSize, 0.0).xyz, uMatteBlend);
     // Past the matte's edge, carry on from it.
     float past = length(t - in_);
     if (past > 0.0) matte = vec3(matte.x + past, (t - in_) / past);
@@ -143,12 +147,12 @@ vec3 field(vec2 p, out vec2 centre) {
     g = sum * matte.yz;
   }
   for (int i = 0; i < uCount; i++) {
-    vec2 d = q - uBalls[i].xy;
-    float r = uBalls[i].z;
+    vec2 d = q - uMetaballs[i].xy;
+    float r = uMetaballs[i].z;
     float e = exp((lo - 0.5 * (dot(d, d) / r - r)) / uGoo);
     sum += e;
     g += e * d / r;
-    centre += e * uBalls[i].xy;
+    centre += e * uMetaballs[i].xy;
   }
   g /= max(sum, 1e-6);
   centre /= max(sum, 1e-6);
@@ -209,7 +213,7 @@ float corner(vec2 c, float d) {
   bool past = b - along * a > 0.0 && a - along * b > 0.0;
   float round_ = past ? length(v) : sharp;
   // Only where this corner is what the edge here is: not by another part of the
-  // shape, nor a ball merged over it. Smoothing sets a tip back, more the thinner
+  // shape, nor a metaball merged over it. Smoothing sets a tip back, more the thinner
   // it is, so there the match is loose; down the sides it has to be close, as
   // they may soon bend away.
   float thin = sqrt(max(0.5 + 0.5 * along, 0.03));

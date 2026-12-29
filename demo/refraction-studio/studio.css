@@ -92,7 +92,7 @@ body {
   height: 100%;
   pointer-events: none;
 }
-/* A ball's outline: white over a dark line, to show on any background. */
+/* A metaball's outline: white over a dark line, to show on any background. */
 .st-ring circle {
   fill: none;
   stroke: white;
@@ -306,10 +306,28 @@ body {
   }
 }
 
+/* ---- Undo | redo -------------------------------------------------------------
+   A capsule of its own floating at the top of the stage (the plate theme's
+   .plate-capsule, round the kit's Platter), as tall as a rolled-up plate's
+   circle so the row lines up. Centred in the gap between the columns (App
+   offsets it by half their difference), or compact, on the stage. (Under
+   .st-app to outrank the capsule's own padding.) */
+.st-app .st-history {
+  position: absolute;
+  top: var(--space-3);
+  left: calc(50% + var(--history-offset, 0px));
+  z-index: 2;
+  height: 48px;
+  /* The tray's own padding does the inset, keeping it a dock circle tall. */
+  padding: 0 var(--space-1);
+  translate: -50% 0;
+}
+
 /* ---- Phone zoom ------------------------------------------------------------
    On a phone App sets --st-zoom: the plates and timeline are drawn larger for
    reading and for fingers. The stage stays at 1 — it has its own pinch. */
 .st-dock,
+.st-history,
 .pp-timeline {
   zoom: var(--st-zoom, 1);
 }

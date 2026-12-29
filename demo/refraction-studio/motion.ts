@@ -1,4 +1,4 @@
-import type { Ball, Project } from './model';
+import type { Metaball, Project } from './model';
 
 /**
  * The goo's own motion, on top of any keyframes. Everything is a sine that
@@ -7,7 +7,7 @@ import type { Ball, Project } from './model';
  */
 const TAU = Math.PI * 2;
 
-/** A steady pseudo-random number in 0–1 for a ball, `k` picking which. */
+/** A steady pseudo-random number in 0–1 for a metaball, `k` picking which. */
 function seed(id: string, k: number): number {
   let h = 2166136261 ^ (k * 374761393);
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
@@ -18,9 +18,9 @@ function seed(id: string, k: number): number {
 
 export const phaseAt = (p: Project, t: number, duration: number) => (TAU * Math.round(p.cycles) * t) / duration;
 
-/** The balls where they are at `phase`: their placed positions plus drift. */
-export function liveBalls(p: Project, phase: number): Ball[] {
-  return p.balls.map((b) => {
+/** The metaballs where they are at `phase`: their placed positions plus drift. */
+export function liveMetaballs(p: Project, phase: number): Metaball[] {
+  return p.metaballs.map((b) => {
     const amp = p.drift * b.wander;
     if (!amp) return b;
     const s = (k: number) => seed(b.id, k) * TAU;
