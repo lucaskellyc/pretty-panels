@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
-import { resolveProject } from './channels';
 import { ClipPlayer, type Clip } from './clip';
 import type { Matte } from './matte';
 import type { Metaball, Project } from './model';
-import { liveMetaballs, phaseAt, waves } from './motion';
 import { Renderer } from './renderer';
+import { sceneAt } from './scene';
 import { timeline } from './timeline';
-import { frameAt, stretchedFrameAt } from './video';
+import { frameAt } from './video';
 import { useTouchTap, type FitView } from './view';
 
 /**
@@ -53,11 +52,8 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
   const { box, under, view, scale } = fitView;
   const { doc, muted } = timeline.anim.use();
   const time = timeline.transport.useSelect((s) => s.time);
-  const shown = resolveProject(project, { tracks: doc.tracks, muted }, time);
-  const phase = phaseAt(shown, time, doc.duration);
-  /** The matte shaping the glass. Asked for but not there, the metaballs stand in. */
-  const shape = shown.glassSource === 'metaballs' ? null : matte;
-  const metaballs = shape && shown.glassSource === 'matte' ? [] : liveMetaballs(shown, phase);
+  const scene = sceneAt(project, { tracks: doc.tracks, muted, duration: doc.duration }, time, matte);
+  const { shown, shape, metaballs } = scene;
   /** The composition's centre on the stage: the room above the timeline's. */
   const cx = box.width / 2 + view.x;
   const cy = (box.height - under) / 2 + view.y;
@@ -81,6 +77,9 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
   /** Bumped when a video frame the stage was waiting on is decoded. */
   const [arrived, setArrived] = useState(0);
   // Before the drawing effect, which asks it for frames.
+  // Leaving, the studio's own ground comes back.
+  useEffect(() => () => void document.documentElement.style.removeProperty('--stage-avg'), []);
+
   useLayoutEffect(() => {
     if (!clip) return;
     const p = new ClipPlayer(clip, () => setArrived((n) => n + 1));
@@ -108,16 +107,17 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
         const frame = player.current?.frame(frameAt(clip, time));
         if (frame) renderer.current.setImage(frame);
       } else renderer.current.setImage(shown.bgKind === 'image' ? image : null);
-      renderer.current.draw(shown, metaballs, waves(shown, phase), shape && {
-        matte: shape,
-        ...(shown.matteLoops > 0 ? stretchedFrameAt(shape, time, doc.duration, shown.matteLoops) : { frame: frameAt(shape, time) }),
-      }, {
+      renderer.current.draw(shown, metaballs, scene.waves, scene.matteAt, {
         width: w,
         height: h,
         originX: (cx - (shown.width / 2) * scale) * dpr,
         originY: (cy - (shown.height / 2) * scale) * dpr,
         scale: scale * dpr,
       });
+      // The stage, and the page round it, wear the composition's average color.
+      const ground = renderer.current.average(shown);
+      const root = document.documentElement.style;
+      if (root.getPropertyValue('--stage-avg') !== ground) root.setProperty('--stage-avg', ground);
     } catch (e) {
       console.error(e);
       setError(`Couldn't draw the glass. ${(e as Error).message}`);
@@ -221,7 +221,7 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
     <div
       ref={fitView.ref}
       className="st-stage"
-      style={{ cursor: hover ? (hover.rim ? 'nwse-resize' : 'move') : undefined }}
+      style={{ cursor: hover ? (hover.rim ? 'nwse-resize' : 'move') : fitView.locked ? 'default' : undefined }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

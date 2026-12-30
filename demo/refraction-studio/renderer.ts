@@ -1,4 +1,4 @@
-import { FILL_BLENDS, isPicture, SHADOW_BLENDS, type Metaball, type BgKind, type Project } from './model';
+import { FILL_BLENDS, FILL_STYLES, isPicture, SHADOW_BLENDS, type Metaball, type BgKind, type Project } from './model';
 import { findCorners, trace, type Corners } from './corners';
 import { findHighlights } from './highlights';
 import { PAD, type Matte } from './matte';
@@ -50,6 +50,10 @@ export class Renderer {
   private glass;
   private bgTex: WebGLTexture;
   private bgFbo: WebGLFramebuffer;
+  /** Reads the background's last mip level: its average. */
+  private meanFbo: WebGLFramebuffer;
+  /** The background's average color, sRGB bytes. */
+  private mean = new Uint8Array([255, 255, 255, 255]);
   private imageTex: WebGLTexture;
   /** Made on the first matte. */
   private field: MatteField | null = null;
@@ -70,6 +74,7 @@ export class Renderer {
     this.bgTex = this.texture();
     this.imageTex = this.texture();
     this.bgFbo = gl.createFramebuffer()!;
+    this.meanFbo = gl.createFramebuffer()!;
     gl.bindVertexArray(gl.createVertexArray());
   }
 
@@ -132,7 +137,24 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, this.bgTex);
     gl.generateMipmap(gl.TEXTURE_2D);
+    // The 1×1 mip is the average, filtered in light since the texture is sRGB.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.meanFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.bgTex, Math.floor(Math.log2(Math.max(w, h))));
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.mean);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return res;
+  }
+
+  /** The composition's average color, as CSS: the background's, dimmed as it is
+   *  around the glass. Up to date after draw(). */
+  average(p: Project): string {
+    const dim = Math.pow(1 - Math.min(1, Math.max(0, p.bgDim)), 2.2);
+    const [r, g, b] = [...this.mean.slice(0, 3)].map((v) => {
+      const c = v / 255;
+      const lin = (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * dim;
+      return Math.round((lin <= 0.0031308 ? lin * 12.92 : 1.055 * lin ** (1 / 2.4) - 0.055) * 255);
+    });
+    return `rgb(${r} ${g} ${b})`;
   }
 
   /** The matte's outline, and its corners once asked for. */
@@ -207,6 +229,10 @@ export class Renderer {
     gl.uniform3fv(at('uFill'), linear(p.fillColor));
     f('uFillAmount', p.fillAmount);
     gl.uniform1i(at('uFillBlend'), Math.max(0, FILL_BLENDS.indexOf(p.fillBlend)));
+    gl.uniform1i(at('uFillStyle'), Math.max(0, FILL_STYLES.indexOf(p.fillStyle)));
+    gl.uniform3fv(at('uFill2'), linear(p.fillColor2));
+    const fillAngle = (p.fillAngle * Math.PI) / 180;
+    gl.uniform2f(at('uFillDir'), Math.cos(fillAngle), Math.sin(fillAngle));
     f('uHighlight', p.highlight);
     f('uShadow', p.shadow);
     f('uShadowDistance', p.shadowDistance);
