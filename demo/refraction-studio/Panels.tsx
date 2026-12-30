@@ -1,6 +1,6 @@
 import { ColorPicker, KeyRow, Section, Select, Slider, Stepper, TextButton, Toggle } from '../../src';
 import { METABALL_CHANNELS, metaballProp, channelOf, type AnimProp, type MetaballField } from './channels';
-import { FRAME_PRESETS, isPicture, MAX_METABALLS, type BgKind, type FillBlend, type GlassSource, type HighlightStyle, type Project, type ShadowBlend } from './model';
+import { FRAME_PRESETS, isPicture, MAX_METABALLS, type BgKind, type FillBlend, type FillStyle, type GlassSource, type HighlightStyle, type Project, type ShadowBlend } from './model';
 import { timeline } from './timeline';
 
 /** The two plates' contents. `shown` is the document at the playhead; `edit`
@@ -65,6 +65,13 @@ const FILL_BLEND_ITEMS: { value: FillBlend; label: string }[] = [
   { value: 'difference', label: 'Difference' },
 ];
 
+const FILL_STYLE_ITEMS: { value: FillStyle; label: string }[] = [
+  { value: 'solid', label: 'Solid' },
+  { value: 'linear', label: 'Linear gradient' },
+  { value: 'radial', label: 'Radial gradient' },
+  { value: 'edge', label: 'Edge gradient' },
+];
+
 /** Changing the background's fill. A picture starts upright and just covering the frame (360
  *  is its 100%), not at the pattern's tilt — unless those are animated. */
 export function fillPatch(from: BgKind, bgKind: BgKind): Partial<Project> {
@@ -93,7 +100,11 @@ export function CompositionPanel({
   fileBusy,
   onOpen,
   onSave,
+  onExportVideo,
+  videoProgress,
   onHome,
+  lockView,
+  onLockView,
 }: {
   shown: Project;
   selected: string | null;
@@ -111,8 +122,14 @@ export function CompositionPanel({
   fileBusy: boolean;
   onOpen: () => void;
   onSave: () => void;
+  onExportVideo: () => void;
+  /** How far an MP4 export has got (0–1), or null when none is running. */
+  videoProgress: number | null;
   /** Back to the start screen, which can pick the work up again. */
   onHome: () => void;
+  /** The camera is held centred on the composition, zoomed to fit. */
+  lockView: boolean;
+  onLockView: (locked: boolean) => void;
 }) {
   const frame = FRAME_PRESETS.find((f) => f.width === shown.width && f.height === shown.height);
   const image = shown.bgKind === 'image';
@@ -195,6 +212,7 @@ export function CompositionPanel({
             if (f) edit({ width: f.width, height: f.height });
           }}
         />
+        <Toggle label="Lock camera" hint="Fitted to the room the open panels leave" checked={lockView} onChange={onLockView} />
       </Section>
       <Section title="Document">
         <div className="st-actions">
@@ -203,6 +221,9 @@ export function CompositionPanel({
           </TextButton>
           <TextButton label="Save document" onClick={onSave} disabled={fileBusy}>
             Save
+          </TextButton>
+          <TextButton label="Export MP4" onClick={onExportVideo} disabled={fileBusy || videoProgress !== null}>
+            {videoProgress !== null ? `Exporting MP4… ${Math.round(videoProgress * 100)}%` : 'Export MP4…'}
           </TextButton>
           <TextButton label="Main Menu" onClick={onHome} disabled={fileBusy}>
             Main Menu
@@ -320,7 +341,29 @@ export function GlassPanel({
         <Channel prop="frost" value={shown.frost} />
       </Section>
       <Section title="Fill">
-        <ColorPicker label="Fill color" value={shown.fillColor} onChange={(fillColor) => edit({ fillColor })} />
+        <Select
+          label="Fill style"
+          value={shown.fillStyle}
+          options={FILL_STYLE_ITEMS}
+          onChange={(v) => edit({ fillStyle: v as FillStyle })}
+        />
+        {shown.fillStyle === 'solid' ? (
+          <ColorPicker label="Fill color" value={shown.fillColor} onChange={(fillColor) => edit({ fillColor })} />
+        ) : (
+          <>
+            <ColorPicker
+              label={shown.fillStyle === 'linear' ? 'Start color' : 'Inner color'}
+              value={shown.fillColor}
+              onChange={(fillColor) => edit({ fillColor })}
+            />
+            <ColorPicker
+              label={shown.fillStyle === 'linear' ? 'End color' : 'Outer color'}
+              value={shown.fillColor2}
+              onChange={(fillColor2) => edit({ fillColor2 })}
+            />
+          </>
+        )}
+        {shown.fillStyle === 'linear' && <Channel prop="fillAngle" value={shown.fillAngle} />}
         <Channel prop="fillAmount" value={shown.fillAmount} />
         <Select
           label="Fill blend"

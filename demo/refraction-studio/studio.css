@@ -35,9 +35,17 @@ body {
 }
 
 :root {
-  /* The stage is the studio's own ground — white, or black in the dark — so
-     the work reads as paper rather than as one more panel. */
-  --stage-bg: white;
+  /* The stage's ground: the composition's average color (Stage sets
+     --stage-avg as it draws), desaturated, then faded toward white, or dimmed
+     toward black in the dark, so the work sits in its own light without the
+     stage competing. Before the first frame, plain white or black.
+     --stage-chroma is how much of the average's saturation survives;
+     --stage-mix how much of it shows over the white or black. */
+  --stage-avg: white;
+  --stage-chroma: 0.35;
+  --stage-mix: 50%;
+  --stage-tone: oklch(from var(--stage-avg) l calc(c * var(--stage-chroma)) h);
+  --stage-bg: color-mix(in oklab, var(--stage-tone) var(--stage-mix), white);
   /* The kit's one hue knob (its default is a blue, 212): teal. Every panel,
      control and accent color derives from it. */
   --mono-h: 196;
@@ -45,7 +53,8 @@ body {
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --stage-bg: #000;
+    --stage-avg: black;
+    --stage-bg: color-mix(in oklab, var(--stage-tone) var(--stage-mix), black);
   }
 }
 

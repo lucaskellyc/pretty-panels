@@ -15,7 +15,7 @@ import { Stage } from './Stage';
 import { forget } from './store';
 import { STORAGE_PREFIX, timeline } from './timeline';
 import { MAX_SECONDS, VIDEO_FPS } from './video';
-import { useFitView } from './view';
+import { useFitView, type Insets } from './view';
 
 /**
  * The studio shell: a full-bleed stage with a plate docked in each top
@@ -26,6 +26,8 @@ import { useFitView } from './view';
  */
 
 const PROJECT_KEY = `${STORAGE_PREFIX}:project`;
+/** Whether the camera is locked to the fit: a view preference, not the document's. */
+const LOCK_KEY = `${STORAGE_PREFIX}:lockView`;
 
 /** The left plate's width, docked over the stage's left edge. */
 const LEFT_W = 264;
@@ -94,7 +96,24 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null);
   /** The timeline dock's height, which the stage draws on down under. */
   const [under, setUnder] = useState(0);
-  const fitView = useFitView(project.width, project.height, under);
+  /** What the open plates cover of the stage area, which the locked camera
+   *  frames around (measured with the layout, below). */
+  const [room, setRoom] = useState<Insets>({ left: 0, right: 0, top: 0, bottom: 0 });
+  const [lockView, setLockView] = useState(() => {
+    try {
+      return localStorage.getItem(LOCK_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCK_KEY, lockView ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [lockView]);
+  const fitView = useFitView(project.width, project.height, under, lockView, room);
 
   // The splash is the landing page: up on every load until a way in is chosen.
   const [landing, setLanding] = useState(true);
@@ -335,6 +354,34 @@ export function App() {
     }
   };
 
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  /** The work area, written to an .mp4 named for the document. */
+  const exportVideo = async () => {
+    if (fileBusy || videoProgress !== null) return;
+    setVideoProgress(0);
+    try {
+      // The encoder and muxer load on first use, not with the page.
+      const { exportMp4 } = await import('./videoExport');
+      const { doc, muted } = timeline.anim.get();
+      await exportMp4({
+        project: projectRef.current,
+        anim: { tracks: doc.tracks, muted: [...muted], duration: doc.duration },
+        fps: timeline.fps,
+        work: timeline.transport.get().work,
+        image: image?.bitmap ?? null,
+        clip,
+        matte,
+        fileName: `${docName.current}.mp4`,
+        onProgress: setVideoProgress,
+      });
+    } catch (e) {
+      console.warn(e);
+      window.alert(`Couldn't export the video.\n\n${e instanceof Error ? e.message : e}`);
+    } finally {
+      setVideoProgress(null);
+    }
+  };
+
   /** Replace the work whole, media included, with a saved document's. */
   const openDocument = async (file: File) => {
     if (fileBusy) return;
@@ -398,6 +445,44 @@ export function App() {
   const leftCollapsed = compact ? compactOpen !== 'left' : leftRolled;
   const rightCollapsed = compact ? compactOpen !== 'right' : rightRolled;
 
+  // The room the open plates leave, for the locked camera: beside a plate in
+  // its column, or above a phone's sheet. Measured off the dock (the circle
+  // and plate's wrapper), which is laid out open at once and never scaled, so
+  // the camera knows where it's going while the plate is still scaling out.
+  const leftDockRef = useRef<HTMLDivElement>(null);
+  const rightDockRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const area = stageAreaRef.current;
+    const docks = [leftDockRef.current, rightDockRef.current];
+    if (!area || !docks[0] || !docks[1]) return;
+    const measure = () => {
+      const a = area.getBoundingClientRect();
+      const next = { left: 0, right: 0, top: 0, bottom: 0 };
+      docks.forEach((dock, i) => {
+        if (!dock || (i === 0 ? leftCollapsed : rightCollapsed)) return;
+        const d = dock.getBoundingClientRect();
+        if (phone) {
+          // A sheet at the column's foot: its top is the circle's foot, past
+          // the gap and the drop, in the zoomed column's scale.
+          const orb = dock.querySelector('.pp-dock-orb')?.getBoundingClientRect();
+          if (!orb) return;
+          const k = orb.height / 48;
+          const drop = parseFloat(getComputedStyle(dock).getPropertyValue('--pp-dock-drop')) || 0;
+          next.bottom = Math.max(next.bottom, a.bottom - (orb.bottom + (12 + drop) * k));
+        } else if (i === 0) next.left = d.right - a.left;
+        else next.right = a.right - d.left;
+      });
+      setRoom((prev) =>
+        prev.left === next.left && prev.right === next.right && prev.top === next.top && prev.bottom === next.bottom ? prev : next,
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(area);
+    docks.forEach((dock) => dock && ro.observe(dock));
+    return () => ro.disconnect();
+  }, [leftCollapsed, rightCollapsed, phone]);
+
   return (
     <div className="st-app plate-theme" style={phone ? ({ '--st-zoom': PHONE_ZOOM } as CSSProperties) : undefined}>
       <div ref={stageAreaRef} className="st-stage-area" style={{ '--st-under': `${under}px` } as CSSProperties}>
@@ -425,6 +510,7 @@ export function App() {
 
         <div className={`st-dock is-left${columnClass}`} style={{ width: phone ? phoneW : LEFT_W }}>
           <DockPanel
+            ref={leftDockRef}
             align="start"
             title="Composition"
             icon={<DockIcon name="circles" />}
@@ -450,13 +536,18 @@ export function App() {
               fileBusy={fileBusy}
               onOpen={() => docRef.current?.click()}
               onSave={() => void saveDocument()}
+              onExportVideo={() => void exportVideo()}
+              videoProgress={videoProgress}
               onHome={goHome}
+              lockView={lockView}
+              onLockView={setLockView}
             />
           </DockPanel>
         </div>
 
         <div className={`st-dock${columnClass}`} style={{ width: phone ? phoneW : RIGHT_W }}>
           <DockPanel
+            ref={rightDockRef}
             title="Glass"
             icon={<DockIcon name="dial" />}
             width={phone ? phoneW : RIGHT_W}

@@ -89,6 +89,9 @@ uniform vec3 uTint;
 uniform vec3 uFill;
 uniform float uFillAmount;
 uniform int uFillBlend;         // FILL_BLENDS, model.ts
+uniform int uFillStyle;         // FILL_STYLES, model.ts
+uniform vec3 uFill2;            // a gradient's far end
+uniform vec2 uFillDir;          // a linear gradient's way
 uniform float uTintAmount, uHighlight, uShadow, uShadowDistance;
 uniform vec2 uLight;
 uniform int uShadowBlend;       // SHADOW_BLENDS, model.ts
@@ -331,10 +334,27 @@ vec3 shade(vec3 c, float a) {
   return decode(clamp(b, 0.0, 1.0));
 }
 
+// The fill's color at c, encoded: one color, or a gradient mixed on encoded
+// color as design tools mix theirs. 'x' is how far in from the rim c is, over
+// the roundness (0 at the rim, 1 past it).
+vec3 fillColor(vec2 c, float x) {
+  vec3 a = encode(uFill);
+  if (uFillStyle == 0) return a;
+  float t;
+  if (uFillStyle == 1) {
+    // End to end across the frame, whichever way it runs.
+    float reach = dot(abs(uFillDir), uSize) * 0.5;
+    t = dot(c, uFillDir) / max(reach, 1e-3) * 0.5 + 0.5;
+  }
+  else if (uFillStyle == 2) t = length(c) / max(length(uSize) * 0.5, 1e-3);
+  else t = 1.0 - x;
+  return mix(a, encode(uFill2), clamp(t, 0.0, 1.0));
+}
+
 // The fill over what shows through the glass. Blended on encoded color, as
 // design tools do, so each mode looks the way it does there.
-vec3 fill(vec3 under) {
-  vec3 b = encode(under), s = encode(uFill), m = s;
+vec3 fill(vec3 under, vec2 c, float x) {
+  vec3 b = encode(under), s = fillColor(c, x), m = s;
   if (uFillBlend == 1) m = b * s;
   else if (uFillBlend == 2) m = b + s - b * s;
   else if (uFillBlend == 3) m = mix(2.0 * b * s, 1.0 - 2.0 * (1.0 - b) * (1.0 - s), step(0.5, b));
@@ -409,7 +429,7 @@ void main() {
     vec3 glass = sum / weight;
 
     glass *= mix(vec3(1), uTint, uTintAmount * (0.35 + 0.65 * s));
-    if (uFillAmount > 0.0) glass = fill(glass);
+    if (uFillAmount > 0.0) glass = fill(glass, c, x);
     if (uInner > 0.0) {
       // Dark where, looking towards the light, the glass's edge is in the way.
       float soft = max(uInnerBlur, 0.5 / uPx);

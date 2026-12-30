@@ -11,7 +11,7 @@ export type DocField =
   | 'goo' | 'drift' | 'waveHeight' | 'waveLength'
   | 'matteThreshold' | 'matteSmooth' | 'matteScale'
   | 'magnify' | 'ior' | 'thickness' | 'bevel' | 'gap' | 'dispersion' | 'frost'
-  | 'tintAmount' | 'fillAmount' | 'highlight' | 'lightAngle' | 'shadow' | 'shadowDistance'
+  | 'tintAmount' | 'fillAmount' | 'fillAngle' | 'highlight' | 'lightAngle' | 'shadow' | 'shadowDistance'
   | 'stroke' | 'strokeTaper' | 'strokeLength' | 'strokeCorner'
   | 'highlightWidth' | 'highlightInset' | 'highlightLength'
   | 'innerShadow' | 'innerShadowBlur' | 'innerShadowDistance';
@@ -53,6 +53,7 @@ export const DOC_CHANNELS: Record<DocField, Channel> = {
   frost: { label: 'Frost', min: 0, max: 80, step: 1, format: px },
   tintAmount: { label: 'Tint', min: 0, max: 1, step: 0.01, format: pct },
   fillAmount: { label: 'Fill', min: 0, max: 1, step: 0.01, format: pct },
+  fillAngle: { label: 'Gradient angle', min: -180, max: 180, step: 1, format: deg },
   highlight: { label: 'Highlight', min: 0, max: 2, step: 0.01, format: pct },
   highlightWidth: { label: 'Highlight width', min: 1, max: 120, step: 1, format: px },
   highlightInset: { label: 'Highlight inset', min: 0, max: 200, step: 1, format: px },
@@ -115,7 +116,7 @@ const DOC_GROUPS: { id: string; name: string; props: DocField[] }[] = [
   {
     id: 'glass',
     name: 'Glass',
-    props: ['magnify', 'ior', 'thickness', 'bevel', 'gap', 'dispersion', 'frost', 'tintAmount', 'fillAmount', 'highlight', 'highlightWidth', 'highlightInset', 'highlightLength', 'lightAngle', 'shadow', 'shadowDistance', 'innerShadow', 'innerShadowBlur', 'innerShadowDistance'],
+    props: ['magnify', 'ior', 'thickness', 'bevel', 'gap', 'dispersion', 'frost', 'tintAmount', 'fillAmount', 'fillAngle', 'highlight', 'highlightWidth', 'highlightInset', 'highlightLength', 'lightAngle', 'shadow', 'shadowDistance', 'innerShadow', 'innerShadowBlur', 'innerShadowDistance'],
   },
   { id: 'stroke', name: 'Stroke', props: ['stroke', 'strokeTaper', 'strokeLength', 'strokeCorner'] },
   { id: 'background', name: 'Background', props: ['bgScale', 'bgLine', 'bgAngle', 'bgShift', 'bgBlur', 'bgDim'] },

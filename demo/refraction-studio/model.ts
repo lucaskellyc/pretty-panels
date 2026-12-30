@@ -20,6 +20,13 @@ export const FILL_BLENDS = [
 ] as const;
 export type FillBlend = (typeof FILL_BLENDS)[number];
 
+/** How the fill's color is laid out: one color, or a gradient from the first
+ *  color to the second. Linear runs across the frame at an angle; radial runs
+ *  out from the frame's centre to its corners; edge runs out from where the
+ *  glass's roundness begins to its rim. The shader takes the index. */
+export const FILL_STYLES = ['solid', 'linear', 'radial', 'edge'] as const;
+export type FillStyle = (typeof FILL_STYLES)[number];
+
 /** The lights as the glass would reflect them, or bars with round ends. */
 export type HighlightStyle = 'reflection' | 'rounded';
 
@@ -87,6 +94,11 @@ export interface Project {
   fillColor: string;
   fillAmount: number;
   fillBlend: FillBlend;
+  fillStyle: FillStyle;
+  /** Where a gradient fill ends; it starts at fillColor. */
+  fillColor2: string;
+  /** Which way a linear gradient runs, in degrees, like the background's. */
+  fillAngle: number;
   /** The edge's shadow on the glass itself, from the side the light is on. Lies
    *  over the fill and under the reflections; the amount is its opacity. */
   innerShadow: number;
@@ -189,6 +201,9 @@ export const createProject = (): Project => ({
   fillColor: '#e4572e',
   fillAmount: 0,
   fillBlend: 'normal',
+  fillStyle: 'solid',
+  fillColor2: '#17324d',
+  fillAngle: 90,
   innerShadow: 0,
   innerShadowColor: '#000000',
   innerShadowBlur: 40,
