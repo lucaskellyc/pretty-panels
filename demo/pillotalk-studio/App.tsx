@@ -33,11 +33,15 @@ import {
   transport,
   unkeyAtPlayhead,
 } from './timeline/state';
-import { useFitView } from './view';
+import { useFitView, type Insets } from './view';
 
 const STORAGE_KEY = 'pillotalk-studio:project';
 /** Which of the left plate's tabs is open: the glyph sheet or the canvas. */
 const VIEW_KEY = 'pillotalk-studio:view';
+/** Whether the canvas's camera is locked to the fit: a view preference, not the document's. */
+const LOCK_KEY = 'pillotalk-studio:lockView';
+/** What a transparent frame's checkerboard averages to (#fff and #d6d6d6). */
+const CHECKER_AVG = 'rgb(235 235 235)';
 
 type StudioView = 'glyphs' | 'canvas';
 const VIEW_ITEMS = [
@@ -126,6 +130,43 @@ export function App() {
   /** How far a GIF export has got, while one renders. */
   const [gifProgress, setGifProgress] = useState<number | null>(null);
   const onCanvas = studioView === 'canvas';
+
+  // The canvas's camera, locked to the fit or free to pan and zoom.
+  const [lockView, setLockView] = useState(() => {
+    try {
+      return localStorage.getItem(LOCK_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCK_KEY, lockView ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [lockView]);
+  /** What the open plates cover of the stage area, which the locked camera
+   *  frames around (measured with the layout, below). */
+  const [room, setRoom] = useState<Insets>({ left: 0, right: 0, top: 0, bottom: 0 });
+
+  // On the canvas, the stage (and the page round it) wears the frame's ground,
+  // toned down in studio.css; the glyph sheet holds the tint at none, so a
+  // switch between the two fades rather than cuts.
+  const ground = settingsGround(canvas);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--stage-avg', ground);
+    root.toggleAttribute('data-stage-plain', !onCanvas);
+  }, [onCanvas, ground]);
+  // Leaving, the studio's own ground comes back.
+  useEffect(
+    () => () => {
+      document.documentElement.style.removeProperty('--stage-avg');
+      document.documentElement.removeAttribute('data-stage-plain');
+    },
+    [],
+  );
 
   // Space plays and pauses the canvas — the page's one shortcut besides the
   // history's ⌘Z, and only on the tab built for watching. Typing a space in a field is left be.
@@ -456,6 +497,45 @@ export function App() {
     frame(c);
   };
 
+  // The room the open plates leave, for the locked camera: beside a plate in
+  // its column, or above a phone's sheet. Measured off the dock (the circle
+  // and plate's wrapper), which is laid out open at once and never scaled, so
+  // the camera knows where it's going while the plate is still scaling out.
+  const leftDockRef = useRef<HTMLDivElement>(null);
+  const rightDockRef = useRef<HTMLDivElement>(null);
+  const inspectorCollapsed = compact ? compactOpen !== 'inspector' : dockCollapsed;
+  useLayoutEffect(() => {
+    const area = stageAreaRef.current;
+    const docks = [leftDockRef.current, rightDockRef.current];
+    if (!area || !docks[0] || !docks[1]) return;
+    const measure = () => {
+      const a = area.getBoundingClientRect();
+      const next = { left: 0, right: 0, top: 0, bottom: 0 };
+      docks.forEach((dock, i) => {
+        if (!dock || (i === 0 ? glyphsCollapsed : inspectorCollapsed)) return;
+        const d = dock.getBoundingClientRect();
+        if (phone) {
+          // A sheet at the column's foot: its top is the circle's foot, past
+          // the gap and the drop, in the zoomed column's scale.
+          const orb = dock.querySelector('.pp-dock-orb')?.getBoundingClientRect();
+          if (!orb) return;
+          const k = orb.height / 48;
+          const drop = parseFloat(getComputedStyle(dock).getPropertyValue('--pp-dock-drop')) || 0;
+          next.bottom = Math.max(next.bottom, a.bottom - (orb.bottom + (12 + drop) * k));
+        } else if (i === 0) next.left = d.right - a.left;
+        else next.right = a.right - d.left;
+      });
+      setRoom((prev) =>
+        prev.left === next.left && prev.right === next.right && prev.top === next.top && prev.bottom === next.bottom ? prev : next,
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(area);
+    docks.forEach((dock) => dock && ro.observe(dock));
+    return () => ro.disconnect();
+  }, [glyphsCollapsed, inspectorCollapsed, phone]);
+
   return (
     <div className="pt-app plate-theme" style={phone ? ({ '--pt-zoom': PHONE_ZOOM } as CSSProperties) : undefined}>
       <div ref={stageAreaRef} className="pt-stage-area">
@@ -479,11 +559,14 @@ export function App() {
             settings={canvas}
             char={char}
             onSelectGlyph={setChar}
+            lockView={lockView}
+            room={room}
           />
         </div>
 
         <div className={`pt-dock is-left${columnClass}`} style={{ width: phone ? phoneW : SIDEBAR_W }}>
           <DockPanel
+            ref={leftDockRef}
             align="start"
             reserve={0}
             sheet={phone}
@@ -504,6 +587,8 @@ export function App() {
                 gifProgress={gifProgress}
                 onExportVideo={drawnCount > 0 ? exportVideo : undefined}
                 videoProgress={videoProgress}
+                lockView={lockView}
+                onLockView={setLockView}
               />
             ) : (
               <Outliner project={shown} char={char} onPick={pick} />
@@ -531,6 +616,7 @@ export function App() {
         </div>
 
         <Dock
+          dockRef={rightDockRef}
           project={shown}
           keys={timeline}
           char={char}
@@ -538,7 +624,7 @@ export function App() {
           reserve={0}
           sheet={phone}
           width={phone ? phoneW : DOCK_W}
-          collapsed={compact ? compactOpen !== 'inspector' : dockCollapsed}
+          collapsed={inspectorCollapsed}
           onCollapsedChange={(c) => (compact ? setCompactOpen(c ? null : 'inspector') : setDockCollapsed(c))}
           onEdit={onEdit}
           onImport={() => fileRef.current?.click()}
@@ -590,4 +676,10 @@ export function App() {
       />
     </div>
   );
+}
+
+/** The color the canvas's frame shows as its ground: the background, or the
+ *  checkerboard a transparent one is drawn on. */
+function settingsGround(s: CanvasSettings): string {
+  return s.transparent ? CHECKER_AVG : s.background;
 }

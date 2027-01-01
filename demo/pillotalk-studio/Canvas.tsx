@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Mo
 import { ColorPicker, RadioGroup, Section, Slider, TextButton, Toggle, Vector } from '../../src';
 import { isDrawn, riseOf, strokePathData, type FontProject, type GlyphData } from './font/model';
 import { shapedGlyph } from './font/stretch';
-import { useFitView, useTouchTap } from './view';
+import { NO_INSETS, useFitView, useTouchTap, type Insets } from './view';
 import { DURATION_MAX, DURATION_MIN, FPS } from './timeline/state';
 
 /**
@@ -393,6 +393,8 @@ export function CanvasStage({
   settings,
   char,
   onSelectGlyph,
+  lockView = false,
+  room = NO_INSETS,
 }: {
   /** The project at the playhead. */
   project: FontProject;
@@ -402,9 +404,13 @@ export function CanvasStage({
   settings: CanvasSettings;
   char: string | null;
   onSelectGlyph: (char: string | null) => void;
+  /** The camera is held on the frame, fitted into `room`; nothing pans or zooms it. */
+  lockView?: boolean;
+  /** What the open plates cover of the stage, which the locked camera frames around. */
+  room?: Insets;
 }) {
   const { frameWidth: fw, frameHeight: fh } = settings;
-  const fitView = useFitView(fw, fh);
+  const fitView = useFitView(fw, fh, lockView, room);
   const { box, view, scale } = fitView;
   const pan = useRef<{ x: number; y: number; travel: number } | null>(null);
 
@@ -525,6 +531,8 @@ export function CanvasControls({
   videoProgress,
   duration,
   onDurationChange,
+  lockView,
+  onLockView,
 }: {
   settings: CanvasSettings;
   onChange: (patch: Partial<CanvasSettings>) => void;
@@ -543,6 +551,9 @@ export function CanvasControls({
   onExportVideo?: () => void;
   /** How far an MP4 export has got, 0–1, while one is being written. */
   videoProgress?: number | null;
+  /** The camera is held centred on the frame, zoomed to fit. */
+  lockView: boolean;
+  onLockView: (locked: boolean) => void;
 }) {
   const rendering = gifProgress != null;
   const encoding = videoProgress != null;
@@ -763,6 +774,7 @@ export function CanvasControls({
           onChange={onDurationChange}
           format={(v) => `${v.toFixed(2)} s`}
         />
+        <Toggle label="Lock camera" hint="Fitted to the room the open panels leave" checked={lockView} onChange={onLockView} />
       </Section>
       <Section title="Export">
         <div className="pt-actions">

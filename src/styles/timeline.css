@@ -99,6 +99,8 @@ body:has(.pp-timeline.is-resizing) * {
   overflow: hidden;
   transition:
     height var(--dur-slow) var(--ease-out),
+    grid-template-columns var(--dur-slow) var(--ease-out),
+    column-gap var(--dur-slow) var(--ease-out),
     padding-block var(--dur-slow) var(--ease-out),
     margin-top var(--dur-slow) var(--ease-out),
     opacity var(--dur-fast) var(--ease-out),
@@ -111,9 +113,10 @@ body:has(.pp-timeline.is-resizing) * {
    what a double-click on the grip restores) the lanes size the dock, exactly as
    they did before it could be dragged.
 
-   Past that height the lanes scroll rather than being cropped; the ruler goes
-   with them, since `.pp-tl-canvas` clips its own overflow and there is no
-   scrollport for a sticky ruler to stick to. */
+   Past that height the lanes scroll rather than being cropped, under a ruler
+   that sticks to the top: `.pp-tl-canvas` clips with `overflow: clip`, which
+   (unlike `hidden`) makes no scrollport of its own, so the body is the one the
+   ruler sticks in. */
 .pp-tl-body {
   height: var(--pp-tl-body-h, auto);
   overflow: hidden auto;
@@ -121,7 +124,10 @@ body:has(.pp-timeline.is-resizing) * {
 /* The drag has to land on the frame, not 240ms behind the pointer — but the
    scrollbar the drag summons still eases in (below). */
 .pp-timeline.is-resizing .pp-tl-body {
-  transition: --pp-tl-sb var(--dur-base) var(--ease-out);
+  transition:
+    --pp-tl-sb var(--dur-base) var(--ease-out),
+    grid-template-columns var(--dur-slow) var(--ease-out),
+    column-gap var(--dur-slow) var(--ease-out);
 }
 
 /* local: the scrollbar eases in and out instead of snapping.
@@ -277,12 +283,7 @@ body:has(.pp-timeline.is-resizing) * {
 .pp-toolbar-sheet .pp-tl-sheet-label { display: inline; }
 .pp-toolbar-sheet .pp-tl-btn { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); padding: 0 var(--space-3); }
 .pp-toolbar-sheet .pp-tl-transport { align-self: flex-start; }
-/* local: `.pp-tl-seg` is the *same* control the transport is — a pill of segments
-   with the chosen one in the accent — so it shares the rule rather than being a
-   second answer to what a segmented control looks like. It was the viewport
-   resolution's strip and is now the graph editor's overshoot chips, which is
-   why the rule outlived the control it was written for. */
-.pp-tl-transport, .pp-tl-seg { display: flex; gap: 2px; background: var(--ctl-bar); border-radius: var(--radius-pill); padding: 3px; }
+.pp-tl-transport { display: flex; gap: 2px; background: var(--ctl-bar); border-radius: var(--radius-pill); padding: 3px; }
 /* local: the transport's circles fill its capsule edge to edge, so the pill is
    exactly as tall as the loop and Graph buttons beside it. */
 .pp-tl-transport { padding: 0; }
@@ -298,11 +299,8 @@ body:has(.pp-timeline.is-resizing) * {
 /* local: the glyphs come from icons.tsx (lucide, 24-grid) and carry their own
    fill/stroke, so only the box is set here — the DS sizes 12-grid filled ones. */
 .pp-tl-btn svg { width: 15px; height: 15px; display: block; }
-/* local: a `.pp-tl-seg`'s segments are radios rather than toggles — exactly one is
-   always on — so a chosen one says `aria-checked` and has to read the same as a
-   pressed transport button. */
-.pp-tl-btn[aria-pressed="true"], .pp-tl-btn[aria-checked="true"] { background: var(--ctl-accent); color: var(--ctl-on-track); }
-.pp-tl-btn[aria-pressed="true"]:hover, .pp-tl-btn[aria-checked="true"]:hover { background: var(--ctl-accent-hover); color: var(--ctl-on-track); }
+.pp-tl-btn[aria-pressed="true"] { background: var(--ctl-accent); color: var(--ctl-on-track); }
+.pp-tl-btn[aria-pressed="true"]:hover { background: var(--ctl-accent-hover); color: var(--ctl-on-track); }
 .pp-tl-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* A standalone chip rests on the same quiet ground as the transport tray. */
 .pp-tl-chip { background: var(--ctl-bar); color: var(--ctl-text); letter-spacing: var(--ls-wide); }
@@ -333,6 +331,18 @@ body:has(.pp-timeline.is-resizing) * {
 /* local: on a narrow screen the channel names give the lanes some of their
    column. */
 @media (max-width: 560px) { .pp-tl-body { grid-template-columns: 96px 1fr; } }
+/* local: the names column folds away (the bar's Names toggle) to give the
+   lanes the dock's whole width. The column and its gap ease to nothing — grid
+   tracks interpolate — while the names fade, and `visibility` takes their
+   buttons out of the tab order once the fold is done (and back in at once on
+   the way out, since visibility flips at the start of a transition to visible). */
+.pp-tl-names {
+  min-width: 0;
+  overflow: hidden;
+  transition: opacity var(--dur-fast) var(--ease-out), visibility var(--dur-slow);
+}
+.pp-tl-body.is-names-hidden { grid-template-columns: 0 1fr; column-gap: 0; }
+.pp-tl-body.is-names-hidden .pp-tl-names { opacity: 0; visibility: hidden; }
 /* local: no ruler header in this app — pad the name column down to its lanes. */
 .pp-tl-names { display: flex; flex-direction: column; gap: var(--pp-tl-lane-gap); padding-top: var(--pp-tl-ruler-h); }
 /* local: a row is a *group* — a layer's name (or lane) with its property rows
@@ -400,8 +410,27 @@ body:has(.pp-timeline.is-resizing) * {
 
 /* local: the bar's pill radius, so the lanes sit concentric in the dock's
    lower corners as the pills do in its upper ones. */
-.pp-tl-canvas { position: relative; background: var(--ctl-bar); border-radius: calc(31px / 2); padding: 0 10px; overflow: hidden; cursor: ew-resize; }
-.pp-tl-ruler { position: relative; height: var(--pp-tl-ruler-h); }
+/* local: its side padding is --pp-tl-pad, which the playhead and the work
+   area are positioned against too — the room a key at either end of the
+   timeline needs to be drawn whole (Small screens widens it with the keys). */
+.pp-tl-canvas { --pp-tl-pad: 10px; position: relative; background: var(--ctl-bar); border-radius: calc(31px / 2); padding: 0 var(--pp-tl-pad); overflow: hidden; overflow: clip; cursor: ew-resize; }
+/* local: once the lanes outgrow the dock, the body's scroll cuts the canvas
+   square at whichever edge it runs past. The clip rounds that edge instead —
+   inset by how much is out of view (TimelineDock writes the two insets as the
+   body scrolls and resizes), with the canvas's own radius, so the visible part
+   always has four rounded corners. */
+.pp-tl-canvas { clip-path: inset(var(--pp-tl-clip-top, 0px) 0 var(--pp-tl-clip-bottom, 0px) 0 round calc(31px / 2)); }
+/* local: the ruler stays at the top of the track while the lanes scroll under
+   it — over the lanes, under the work area's tint and the playhead. Its ground
+   is the canvas's, reaching out over the side padding so a key at either end
+   doesn't show beside it as it passes underneath. */
+.pp-tl-ruler { position: sticky; top: 0; z-index: 1; height: var(--pp-tl-ruler-h); }
+.pp-tl-ruler::before { content: ''; position: absolute; inset: 0 calc(var(--pp-tl-pad) * -1); z-index: -1; background: var(--ctl-bar); }
+/* A feather off its bottom edge, so the lanes fade out as they pass under it
+   rather than meeting a hard line. Only while they are scrolled (TimelineDock
+   sets data-scrolled): at rest it would only veil the first lane. */
+.pp-tl-ruler::after { content: ''; position: absolute; top: 100%; left: calc(var(--pp-tl-pad) * -1); right: calc(var(--pp-tl-pad) * -1); height: 14px; background: linear-gradient(var(--ctl-bar), transparent); pointer-events: none; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.pp-tl-body[data-scrolled] .pp-tl-ruler::after { opacity: 1; }
 .pp-tl-tick { position: absolute; top: 8px; bottom: 0; left: calc(var(--t) * 100%); width: 1px; background: color-mix(in srgb, var(--ctl-text) 35%, transparent); }
 .pp-tl-tick.is-major { top: 4px; background: color-mix(in srgb, var(--ctl-text) 70%, transparent); }
 .pp-tl-tick i { position: absolute; top: -6px; left: 3px; font: var(--type-data); font-size: var(--text-2xs); color: var(--ctl-text); font-style: normal; }
@@ -449,17 +478,19 @@ body:has(.pp-timeline.is-resizing) * {
    falls *outside* the work area (a spread shadow, clipped by the canvas), so
    the stretch you're working in keeps the buttons' ground and only the frames
    that won't play are dimmed. */
-.pp-tl-range { position: absolute; top: 0; bottom: 0; left: calc(10px + var(--in) * (100% - 20px)); width: calc((var(--out) - var(--in)) * (100% - 20px)); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ctl-text) 8%, transparent); border-left: 1px dashed var(--ctl-text); border-right: 1px dashed var(--ctl-text); pointer-events: none; }
+.pp-tl-range { position: absolute; z-index: 2; top: 0; bottom: 0; left: calc(var(--pp-tl-pad) + var(--in) * (100% - 2 * var(--pp-tl-pad))); width: calc((var(--out) - var(--in)) * (100% - 2 * var(--pp-tl-pad))); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ctl-text) 8%, transparent); border-left: 1px dashed var(--ctl-text); border-right: 1px dashed var(--ctl-text); pointer-events: none; }
 .pp-tl-canvas.is-over-edge { cursor: col-resize; }
 .pp-tl-range.is-dragging { border-left-color: var(--ctl-accent); border-right-color: var(--ctl-accent); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ctl-text) 14%, transparent); }
 .pp-tl-canvas.is-over-edge .pp-tl-range, .pp-tl-range.is-dragging { border-left-style: solid; border-right-style: solid; border-left-width: 2px; border-right-width: 2px; }
 
-.pp-tl-playhead { position: absolute; top: 0; bottom: 0; left: calc(10px + var(--t) * (100% - 20px)); width: 2px; margin-left: -1px; background: var(--ctl-accent); pointer-events: none; }
-.pp-tl-head { position: absolute; top: 0; left: 50%; width: 12px; height: 10px; margin-left: -6px; background: var(--ctl-accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pp-tl-playhead { position: absolute; z-index: 3; top: 0; bottom: 0; left: calc(var(--pp-tl-pad) + var(--t) * (100% - 2 * var(--pp-tl-pad))); width: 2px; margin-left: -1px; background: var(--ctl-accent); pointer-events: none; }
+/* Rides down with the sticky ruler: --pp-tl-clip-top is how far the lanes
+   are scrolled past the canvas's top (TimelineDock). */
+.pp-tl-head { position: absolute; top: var(--pp-tl-clip-top, 0px); left: 50%; width: 12px; height: 10px; margin-left: -6px; background: var(--ctl-accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 /* local: the seeker's zoom readout, shown only while the window is not the whole
    composition. The stage's `.ms-zoom` says the same thing in the same words; it
    is not reused because that one is positioned against the stage's own box. */
-.pp-tl-zoom { position: absolute; top: 3px; right: 10px; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, black 16%, transparent); backdrop-filter: blur(16px); color: var(--ctl-on-track); font: var(--type-data); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; pointer-events: none; }
+.pp-tl-zoom { position: absolute; z-index: 4; top: calc(var(--pp-tl-clip-top, 0px) + 3px); right: var(--pp-tl-pad); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, black 16%, transparent); backdrop-filter: blur(16px); color: var(--ctl-on-track); font: var(--type-data); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; pointer-events: none; }
 
 /* ---- The value graph ----------------------------------------------------
    local, with no DS counterpart: the dock's other view of the same window,
@@ -518,18 +549,6 @@ body:has(.pp-timeline.is-resizing) * {
 .pp-tl-graph-swatch { width: 7px; height: 7px; flex-shrink: 0; border-radius: 2px; background: hsl(calc(var(--n) * 47deg + 190) 65% 60%); }
 
 
-/* Overshoot, over the graph's top-right corner. Floated rather than in flow, so
-   turning it on does not take height from the curve it is about; top-*right*
-   because the axis numbers already own the left edge.
-
-   No look of its own: it is `.pp-tl-seg` and `.pp-tl-btn`, the same segmented control
-   the transport and the resolution strip are, for the reason given there — the
-   app has one answer to what a row of exclusive choices looks like. Exactly one
-   chip is on, except where the curve was dragged by hand and matches no preset,
-   which is the honest reading of a `radiogroup` with nothing checked. */
-.pp-tl-graph-ease { position: absolute; top: 4px; right: 4px; z-index: 1; }
-.pp-tl-graph-ease .pp-tl-btn { height: 20px; min-width: 26px; font-size: var(--text-2xs); }
-
 
 /* ---- local: open-action additions ------------------------------------- */
 
@@ -545,6 +564,86 @@ body:has(.pp-timeline.is-resizing) * {
    channels. Same row height as the lanes so the column keeps its rhythm. */
 .pp-tl-graph-group { width: 100%; font-weight: var(--fw-bold); letter-spacing: var(--ls-wide); }
 .pp-tl-graph-group.is-selected { box-shadow: inset 0 0 0 1px var(--ctl-accent); }
+
+/* ---- Touch ---------------------------------------------------------------
+   The seeker is all drags, so it takes every touch itself: without this a
+   finger's drag starts a browser pan and the gesture is cancelled under it.
+   The canvas scrolls the lane list on a vertical swipe and reads a pinch as a
+   zoom in time (Timeline.tsx); leaving it vertical panning would let the
+   browser claim a two-finger gesture that drifts up or down as a scroll. */
+.pp-tl-canvas,
+.pp-timeline-grip,
+.pp-tl-time,
+.pp-tl-key,
+.pp-tl-graph-key,
+.pp-tl-graph-handle { touch-action: none; }
+
+/* The zoom readout doubles as the way back to the fit — a double-click does
+   that with a mouse, and a double-tap is not something every touch browser
+   reports. */
+button.pp-tl-zoom { border: 0; pointer-events: auto; cursor: default; }
+
+/* A finger needs more to aim at than a pointer. The small marks keep their
+   look and grow an invisible hit area round it, sized so neighbours don't
+   steal each other's taps; the edges and the grip grow theirs in
+   Timeline.tsx's pointer handling and here. */
+@media (pointer: coarse) {
+  .pp-tl-twisty, .pp-tl-dot, .pp-tl-lock { position: relative; }
+  /* In a row 6px apart in the channel's pill: up and down, barely sideways. */
+  .pp-tl-twisty::after, .pp-tl-dot::after, .pp-tl-lock::after { content: ''; position: absolute; inset: -10px -3px; }
+  /* Keys: a fingertip's width across, the lane's height down. */
+  .pp-tl-key::after { inset: -9px; }
+  .pp-tl-prop-lane .pp-tl-key::after { inset: -8px; }
+  .pp-tl-graph-key::after, .pp-tl-graph-handle::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; }
+  /* The grip reaches up over the stage's edge as well as down onto the border,
+     and shows its pill at rest — there is no hover to reveal it. */
+  .pp-timeline-grip { top: -14px; height: 24px; }
+  .pp-timeline-grip::after { top: 15px; opacity: 1; }
+  button.pp-tl-zoom::after { content: ''; position: absolute; inset: -8px; }
+}
+/* KeyRow's gutter: stacked in 18px, so out sideways, barely up and down. */
+@media (pointer: coarse) {
+  .pp-key-arm, .pp-key-diamond { position: relative; }
+  .pp-key-arm::after, .pp-key-diamond::after { content: ''; position: absolute; inset: -3px -10px; }
+}
+/* No hover to undo a hover state on a touch screen: the fills that say "this
+   is under the pointer" light while pressed instead, and the seek bar doesn't
+   stay lit after the finger lifts. */
+@media (hover: none) {
+  .pp-tl-scrub:hover { background: var(--ctl-bar); }
+  .pp-tl-scrub:hover .pp-tl-scrub-fill { background: var(--ctl-accent); }
+  .pp-tl-scrub.is-scrubbing .pp-tl-scrub-fill { background: var(--ctl-accent-hover); }
+  .pp-tl-btn:hover, .pp-tl-btn.pp-tl-collapse:hover { background: transparent; }
+  .pp-tl-chip:hover, .pp-tl-time:hover, .pp-tl-name:hover { background: var(--ctl-bar); }
+  .pp-tl-btn:active, .pp-tl-time:active, .pp-tl-name:active { background: var(--ctl-row-hover); }
+  .pp-tl-btn[aria-pressed="true"]:hover { background: var(--ctl-accent); }
+  .pp-tl-btn[aria-pressed="true"]:active { background: var(--ctl-accent-hover); }
+  .pp-tl-time.is-scrubbing:hover { background: var(--ctl-accent); }
+}
+
+/* ---- Small screens ---------------------------------------------------------
+   A phone's dock is narrow and is worked with a thumb, so the marks that are
+   dragged — the lanes' keys, and the graph's keys and handles — are drawn
+   larger and reach out to a fingertip-sized target (about 40px) round
+   themselves, whatever the pointer. The lanes grow a little to give the larger
+   keys room, and the rows' pitch keeps neighbouring keys' targets apart. */
+@media (max-width: 560px) {
+  .pp-tl { --pp-tl-lane-h: 30px; --pp-tl-prop-h: 24px; }
+  /* Room for a graph key (16px turned 45° is ~23px across, plus its selected
+     ring) at either end of the timeline, so it isn't cut in half there. */
+  .pp-tl-canvas { --pp-tl-pad: 16px; }
+  .pp-tl-key { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 2px; }
+  .pp-tl-key::after { inset: -11px -13px; }
+  .pp-tl-prop-lane .pp-tl-key { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
+  .pp-tl-prop-lane .pp-tl-key::after { inset: -6px -12px; }
+  /* The graph: a bigger key, a bigger handle, each with room round it. */
+  .pp-tl-graph-key { width: 16px; height: 16px; margin: -8px 0 0 -8px; border-width: 2.5px; }
+  .pp-tl-graph-handle { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 1.5px; }
+  .pp-tl-graph-key::after { content: ''; position: absolute; inset: -12px; border-radius: 50%; }
+  .pp-tl-graph-handle::after { content: ''; position: absolute; inset: -13px; border-radius: 50%; }
+  /* Its list of channels: taller rows. */
+  .pp-tl-graph-names { --pp-tl-lane-h: 36px; gap: 6px; }
+}
 
 /* ---- local: pillotalk additions --------------------------------------- */
 

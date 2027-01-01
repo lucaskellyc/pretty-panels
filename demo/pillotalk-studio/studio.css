@@ -27,6 +27,13 @@ body {
   user-select: none;
 }
 
+/* Registered, so it can be animated: see the fade below. */
+@property --stage-mix {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
 :root {
   /* An artboard's edge: a quiet violet hairline, the color proof sheets use
      for "the box", kept off the accent — the accent means "what you have hold
@@ -35,15 +42,41 @@ body {
   --guide-ink: #35c8e0;
 
   /* Color is the plate theme the docs examples wear too (../plates.css):
-     no --mono-* dial of its own. The ground
-     is the studio's own — white, or near-black in the dark — so the artboards
-     read as paper rather than as one more panel. */
-  --stage-bg: white;
+     no --mono-* dial of its own. The ground is the studio's own — white, or
+     black in the dark — so the artboards read as paper rather than as one
+     more panel.
+
+     On the Canvas view it takes on the frame's ground instead (App sets
+     --stage-avg to the background color): desaturated, then faded toward
+     white, or dimmed toward black in the dark, so the work sits in its own
+     light without the stage competing. --stage-chroma is how much of the
+     color's saturation survives; --stage-mix how much of it shows over the
+     white or black. The glyph sheet holds the mix at none (App marks the
+     root data-stage-plain): plain white or black. */
+  --stage-avg: white;
+  --stage-chroma: 0.35;
+  --stage-mix: 50%;
+  --stage-tone: oklch(from var(--stage-avg) l calc(c * var(--stage-chroma)) h);
+  --stage-bg: color-mix(in oklab, var(--stage-tone) var(--stage-mix), white);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --stage-bg: #000;
+    --stage-avg: black;
+    --stage-bg: color-mix(in oklab, var(--stage-tone) var(--stage-mix), black);
+  }
+}
+
+/* The tint fades in from plain white or black as the splash leaves, and in
+   and out as the Canvas view comes and goes. The stage draws behind the
+   splash, so until then the mix is held at none. */
+:root:has(.pp-splash:not(.is-leaving)),
+:root[data-stage-plain] {
+  --stage-mix: 0%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(:has(.pp-splash:not(.is-leaving))) {
+    transition: --stage-mix 1.2s ease-in-out;
   }
 }
 
@@ -421,26 +454,14 @@ body {
    look and grow an invisible hit area round it, sized so neighbours don't
    steal each other's taps; the glyph rows grow for real. */
 @media (pointer: coarse) {
-  .pt-app :is(.panel-collapse-btn, .stepper-btn, .pp-key-arm, .pp-key-diamond, .pp-tl-twisty, .pp-tl-dot, .pp-tl-lock) {
+  .pt-app :is(.panel-collapse-btn, .stepper-btn) {
     position: relative;
   }
-  .pt-app :is(.panel-collapse-btn, .stepper-btn)::after,
-  .pt-app :is(.pp-key-arm, .pp-key-diamond)::after,
-  .pt-app :is(.pp-tl-twisty, .pp-tl-dot, .pp-tl-lock)::after {
+  /* Room all round. (The timeline's and KeyRow's marks grow their own, in the kit.) */
+  .pt-app :is(.panel-collapse-btn, .stepper-btn)::after {
     content: '';
     position: absolute;
-  }
-  /* Room all round. */
-  .pt-app :is(.panel-collapse-btn, .stepper-btn)::after {
     inset: -10px;
-  }
-  /* Stacked in an 18px gutter: out sideways, barely up and down. */
-  .pt-app :is(.pp-key-arm, .pp-key-diamond)::after {
-    inset: -3px -10px;
-  }
-  /* In a row 6px apart in the channel's pill: up and down, barely sideways. */
-  .pt-app :is(.pp-tl-twisty, .pp-tl-dot, .pp-tl-lock)::after {
-    inset: -10px -3px;
   }
   .pt-outline-row {
     height: 36px;

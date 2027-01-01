@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { DockPanel, Icon, type IconName } from '../../src';
 import type { FontProject } from './font/model';
 import { codepointLabel } from './font/model';
@@ -35,6 +36,7 @@ export function DockIcon({ name }: { name: IconName }) {
  * to the studio's handler.
  */
 export function Dock({
+  dockRef,
   columnClass,
   width,
   reserve,
@@ -51,6 +53,9 @@ export function Dock({
   onSave,
   onHome,
 }: {
+  /** The DockPanel (the circle and plate's wrapper), measured for the room
+   *  the open plate leaves the stage. */
+  dockRef?: Ref<HTMLDivElement>;
   /** ' is-compact' when the stage is too narrow for both columns (App's
    *  MIN_ROOM), ' is-compact is-phone' when a plate spans it. */
   columnClass: string;
@@ -79,6 +84,7 @@ export function Dock({
     // A column down the right edge; a tall inspector scrolls inside it.
     <div className={`pt-dock${columnClass}`} style={{ width }}>
       <DockPanel
+        ref={dockRef}
         title={title}
         icon={<DockIcon name="dial" />}
         width={width}
