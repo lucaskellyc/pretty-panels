@@ -524,7 +524,7 @@ export const pages: DocPage[] = [
     slug: 'timeline-dock',
     name: 'Timeline Dock',
     family: 'Blocks',
-    summary: 'A keyframe timeline on a full-width plate: transport, a seeker with a draggable work area, one merged lane per group with its keyed channels folded under it, and a graph editor for the curves between keys. A grip on its top edge sizes it, and it folds down to the transport bar with a scrubber. It edits a timeline made by createTimeline, and KeyRow gives an inspector control the matching keyframe gutter.',
+    summary: 'A keyframe timeline on a full-width plate: transport, a seeker with a draggable work area, one merged lane per group with its keyed channels folded under it, and a graph editor for the curves between keys. The channel names fold away to give the lanes the dock’s whole width, and past its height the lanes scroll under a ruler that stays put. It works by touch too: tap to seek, swipe through the lanes, pinch to zoom in time. A grip on its top edge sizes it, and it folds down to the transport bar with a scrubber. It edits a timeline made by createTimeline, and KeyRow gives an inspector control the matching keyframe gutter.',
     Example: TimelineExample,
     Guide: TimelineGuide,
     props: [

@@ -42,12 +42,6 @@ export const OVERSHOOT_OF: Record<Overshoot, Curve> = {
   both: { ox: 0.68, oy: -0.6, ix: 0.32, iy: 1.6 },
 };
 
-export const OVERSHOOTS: Array<{ id: Overshoot; label: string; hint: string }> = [
-  { id: 'anticipate', label: 'Anticipate', hint: 'Pull back, then go' },
-  { id: 'overshoot', label: 'Overshoot', hint: 'Run past, then settle' },
-  { id: 'both', label: 'Both', hint: 'Pull back, run past, settle' },
-];
-
 export interface Keyframe {
   /** Seconds from the start of the timeline. */
   t: number;

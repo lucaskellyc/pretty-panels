@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { createContext, useContext, useId, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Toolbar } from '../components/Toolbar';
 import type { Easing, Keyframe } from './anim';
 import type { TimelineController, TimelineGroup } from './controller';
 import { GraphEditor, type GraphLane } from './GraphEditor';
-import { ChevronDownIcon, LockIcon, LoopIcon, PauseIcon, PlayIcon, SectionChevronIcon, SkipEndIcon, SkipStartIcon } from './icons';
+import { ChevronDownIcon, LockIcon, LoopIcon, PanelLeftIcon, PauseIcon, PlayIcon, SectionChevronIcon, SkipEndIcon, SkipStartIcon } from './icons';
 import { clampWindow, FULL_VIEW, rulerTicks } from './ruler';
 import { frameAt, frameCount, snapToFrame, timecode } from './timecode';
 
@@ -11,6 +11,16 @@ import { frameAt, frameCount, snapToFrame, timecode } from './timecode';
 const GRAB_PX = 7;
 /** Horizontal travel that turns a press on a key into a retime. */
 const RETIME_PX = 3;
+// A finger is wider and less steady than a pointer: a wider reach for the
+// edges, more travel before a tap on a key becomes a drag, and the slop a touch
+// on the canvas may wander before it is a scrub rather than a tap (or the start
+// of a vertical pan, which the browser takes — see `.pp-tl-canvas`).
+const TOUCH_GRAB_PX = 18;
+const TOUCH_RETIME_PX = 8;
+const TOUCH_SCRUB_PX = 4;
+/** Two taps this close, in ms and px, are a double-tap: fit the seeker. */
+const DOUBLE_TAP_MS = 320;
+const DOUBLE_TAP_PX = 24;
 /** Vertical px per frame when scrubbing the timecode readout. */
 const PX_PER_FRAME = 3;
 /** Frames a Shift-arrow moves the folded dock's scrubber. */
@@ -23,7 +33,28 @@ const LINE_PX = 16;
 /** The DS timeline is driven by --t / --in / --out fractions set inline. */
 const vars = (v: Record<string, number>): CSSProperties => v as CSSProperties;
 
-type Drag = 'scrub' | 'in' | 'out' | null;
+/** The least finger spread a pinch measures from, so two fingers landing
+ *  close together don't zoom by a huge ratio on their first move. */
+const PINCH_FLOOR_PX = 40;
+/** A swiped lane list keeps going, losing this much speed per ms. */
+const FLING_DECAY = 0.995;
+
+/** `touch` is a finger down on the canvas that hasn't yet moved far enough to
+ *  say whether it is a scrub, a tap or a swipe through the lanes (`pan`). */
+type Drag = 'scrub' | 'touch' | 'pan' | 'in' | 'out' | null;
+type Edge = 'in' | 'out' | null;
+
+/** Two fingers on the canvas. Their horizontal spread zooms the window and
+ *  their midpoint pans it, keeping the moment under the midpoint under it. The
+ *  rows keep their height: only time zooms. */
+interface Pinch {
+  mid0: number;
+  dist0: number;
+  anchor: number;
+  seen0: number;
+}
+
+const spread = (a: number, b: number) => Math.max(PINCH_FLOOR_PX, Math.abs(a - b));
 
 /** The dock's timeline, for the pieces inside it — the time-driven ones each
  *  subscribe to it themselves. */
@@ -50,6 +81,8 @@ interface KeyGrab {
   t: number;
   x0: number;
   moved: boolean;
+  /** Travel before it is a retime: more for a finger. */
+  slop: number;
 }
 
 /** One mark on a group's merged lane: every channel keyed at this instant. */
@@ -288,7 +321,7 @@ function Timeline({
   onToggleCollapsed: () => void;
   /** Extra buttons for the bar (record, still). */
   tools?: ReactNode;
-  bodyRef: React.Ref<HTMLDivElement>;
+  bodyRef: React.RefObject<HTMLDivElement>;
 }) {
   const tl = useTimeline();
   const { fps: FPS, transport, anim, clock, seek, setWork, goStart, goEnd, setLoop, toggleMuted, toggleLocked, setCurve, moveKeyTo } = tl;
@@ -319,6 +352,9 @@ function Timeline({
   const keyGrab = useRef<KeyGrab | null>(null);
   const [retiming, setRetiming] = useState(false);
   const [graph, setGraph] = useState(false);
+  // The names column (the lanes' left sidebar), folded away to give the lanes
+  // the dock's whole width.
+  const [namesOpen, setNamesOpen] = useState(true);
   const [graphPick, setGraphGroup] = useState<string>('');
   // The graph shows the group last picked, or the first one while that is gone.
   const graphGroup = groups.some((g) => g.id === graphPick) ? graphPick : (groups[0]?.id ?? '');
@@ -332,6 +368,8 @@ function Timeline({
   const frac = (t: number) => (t - viewIn) / span;
   const timeAt = (f: number) => viewIn + f * span;
   const zoomed = view.in > 0 || view.out < 1;
+  /** Back to the whole timeline. */
+  const fitView = () => setView(FULL_VIEW);
   // The ruler's width, so a narrow one spaces its labels out (rulerTicks).
   const [rulerW, setRulerW] = useState(Infinity);
   useEffect(() => {
@@ -377,27 +415,108 @@ function Timeline({
     return timeAt(Math.max(0, Math.min(1, (clientX - m.left) / m.width)));
   };
 
-  const edgeAt = (clientX: number): Exclude<Drag, 'scrub'> => {
+  const edgeAt = (clientX: number, reach = GRAB_PX): Edge => {
     const m = metrics();
     if (!m) return null;
     const x = clientX - m.left;
     const dIn = Math.abs(x - frac(work.in) * m.width);
     const dOut = Math.abs(x - frac(work.out) * m.width);
-    if (dIn <= GRAB_PX && dIn <= dOut) return 'in';
-    if (dOut <= GRAB_PX) return 'out';
+    if (dIn <= reach && dIn <= dOut) return 'in';
+    if (dOut <= reach) return 'out';
     return null;
   };
 
-  /* ---- Scrubbing + work area (under pointer capture) ---- */
+  /* ---- Scrubbing + work area (under pointer capture) ----
+     A mouse scrubs from the press. A finger waits: it may be a tap (which jumps
+     the playhead on lift), a scrub (once it has moved sideways) or a swipe
+     through the lanes (once it has moved up or down — the canvas takes every
+     touch, `touch-action: none`, so a vertical pinch can't be claimed as a
+     browser pan; the list is scrolled here instead). A second finger turns the
+     gesture into a pinch. */
+
+  /** Fingers on the canvas, by pointer id. */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<Pinch | null>(null);
+  /** Where a touch began, the playhead and the lane list's scroll then — a
+   *  pinch puts the playhead back. */
+  const touchStart = useRef<{ x: number; y: number; time: number; scroll: number } | null>(null);
+  const lastTap = useRef<{ at: number; x: number } | null>(null);
+  /** The swipe's last few positions, for the speed it is let go at. */
+  const swipe = useRef<{ y: number; at: number }[]>([]);
+  const fling = useRef(0);
+
+  /** The body's own px per screen px — they differ under a CSS zoom on the dock. */
+  const bodyScale = () => {
+    const body = bodyRef.current;
+    return body?.offsetHeight ? body.getBoundingClientRect().height / body.offsetHeight : 1;
+  };
+
+  const stopFling = () => cancelAnimationFrame(fling.current);
+  useEffect(() => stopFling, []);
+
+  const startFling = () => {
+    const body = bodyRef.current;
+    const pts = swipe.current;
+    swipe.current = [];
+    if (!body || pts.length < 2) return;
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    if (b.at - a.at <= 0 || b.at - a.at > 120) return;
+    let v = -((b.y - a.y) / (b.at - a.at)) / bodyScale(); // body px per ms
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = now - last;
+      last = now;
+      body.scrollTop += v * dt;
+      v *= FLING_DECAY ** dt;
+      if (Math.abs(v) > 0.02) fling.current = requestAnimationFrame(tick);
+    };
+    fling.current = requestAnimationFrame(tick);
+  };
+
+  const startPinch = () => {
+    const m = metrics();
+    const [a, b] = [...touches.current.values()];
+    if (!m || a === undefined || b === undefined) return;
+    // The first finger's scrub was the pinch arriving, not a seek: undo it.
+    if (drag.current === 'scrub' && touchStart.current) seek(touchStart.current.time);
+    drag.current = null;
+    setEdgeDrag(false);
+    stopFling();
+    const mid0 = (a.x + b.x) / 2;
+    pinch.current = { mid0, dist0: spread(a.x, b.x), anchor: timeAt((mid0 - m.left) / m.width), seen0: span };
+  };
+
+  const movePinch = () => {
+    const p = pinch.current;
+    const m = metrics();
+    const [a, b] = [...touches.current.values()];
+    if (!p || !m || a === undefined || b === undefined) return;
+    const seen = p.seen0 * (p.dist0 / spread(a.x, b.x));
+    const from = p.anchor - (((a.x + b.x) / 2 - m.left) / m.width) * seen;
+    setView(clampWindow(from, from + seen, duration, FPS));
+  };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || keyGrab.current) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const edge = edgeAt(e.clientX);
+    const touch = e.pointerType === 'touch';
+    if (touch) {
+      stopFling();
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size === 2) return startPinch();
+      if (touches.current.size > 2) return;
+    }
+    const edge = edgeAt(e.clientX, touch ? TOUCH_GRAB_PX : GRAB_PX);
     if (edge) {
       drag.current = edge;
       setEdgeDrag(true);
+      return;
+    }
+    if (touch) {
+      drag.current = 'touch';
+      touchStart.current = { x: e.clientX, y: e.clientY, time: clock.time, scroll: bodyRef.current?.scrollTop ?? 0 };
       return;
     }
     drag.current = 'scrub';
@@ -410,12 +529,58 @@ function Timeline({
     setEdgeDrag(false);
   };
 
+  /** A finger lifted, or the gesture cancelled under it (`cancelled`). */
+  const endTouch = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    if (!touches.current.delete(e.pointerId)) return false;
+    if (pinch.current) {
+      // The other finger stays inert until it lifts too: carrying on as a scrub
+      // from wherever it happens to be would jump the playhead.
+      if (touches.current.size < 2) pinch.current = null;
+      return true;
+    }
+    if (drag.current === 'pan' && !cancelled) startFling();
+    if (drag.current === 'touch' && !cancelled) {
+      // A tap: jump there — and a second one close by fits the seeker.
+      setSelected(null);
+      seek(timeFromClientX(e.clientX));
+      const now = e.timeStamp;
+      const prev = lastTap.current;
+      if (prev && now - prev.at < DOUBLE_TAP_MS && Math.abs(e.clientX - prev.x) < DOUBLE_TAP_PX) {
+        fitView();
+        lastTap.current = null;
+      } else lastTap.current = { at: now, x: e.clientX };
+    }
+    endDrag();
+    return true;
+  };
+
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' && touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch.current) return movePinch();
+      if (touches.current.size > 1) return;
+    }
     if (!drag.current) {
-      setOverEdge(!keyGrab.current && edgeAt(e.clientX) !== null);
+      if (e.pointerType === 'mouse') setOverEdge(!keyGrab.current && edgeAt(e.clientX) !== null);
       return;
     }
     if (e.buttons === 0) return endDrag();
+    const from = touchStart.current;
+    if (drag.current === 'touch' && from) {
+      const dx = Math.abs(e.clientX - from.x);
+      const dy = Math.abs(e.clientY - from.y);
+      if (Math.max(dx, dy) < TOUCH_SCRUB_PX) return;
+      drag.current = dy > dx ? 'pan' : 'scrub';
+      lastTap.current = null;
+      if (drag.current === 'scrub') setSelected(null);
+    }
+    if (drag.current === 'pan') {
+      const body = bodyRef.current;
+      if (!body || !from) return;
+      body.scrollTop = from.scroll - (e.clientY - from.y) / bodyScale();
+      swipe.current = [...swipe.current.filter((p) => e.timeStamp - p.at < 100), { y: e.clientY, at: e.timeStamp }];
+      return;
+    }
     const t = timeFromClientX(e.clientX);
     if (drag.current === 'scrub') return seek(t);
     // The work area never collapses: at least a frame between the marks.
@@ -472,7 +637,8 @@ function Timeline({
     seek(t); // the playhead parks on the key either way
     if (locked.includes(group)) return;
     setSelected({ group, prop, t });
-    keyGrab.current = { group, prop, t0: t, t, x0: e.clientX, moved: false };
+    const slop = e.pointerType === 'touch' ? TOUCH_RETIME_PX : RETIME_PX;
+    keyGrab.current = { group, prop, t0: t, t, x0: e.clientX, moved: false, slop };
     setRetiming(true);
   };
 
@@ -500,7 +666,7 @@ function Timeline({
       if (!m) return;
       const dx = e.clientX - g.x0;
       if (!g.moved) {
-        if (Math.abs(dx) < RETIME_PX) return; // still a click that selects
+        if (Math.abs(dx) < g.slop) return; // still a click that selects
         g.moved = true;
       }
       const t = snapToFrame(Math.max(0, Math.min(duration, g.t0 + (dx / m.width) * span)), FPS);
@@ -575,6 +741,9 @@ function Timeline({
     />
   );
 
+  const namesId = `${useId()}-names`;
+  const zoomLabel = `${(duration / span).toFixed(1)}×`;
+
   const focus = focusProp && graphLanes.some((l) => l.prop === focusProp) ? focusProp : (graphLanes[0]?.prop ?? null);
 
   return (
@@ -616,6 +785,18 @@ function Timeline({
             <SkipEndIcon />
           </button>
         </div>
+        <button
+          key="names"
+          className="pp-tl-btn pp-tl-chip"
+          aria-expanded={namesOpen}
+          aria-controls={namesId}
+          aria-label={namesOpen ? 'Hide channel names' : 'Show channel names'}
+          title={namesOpen ? 'Hide channel names' : 'Show channel names'}
+          onClick={() => setNamesOpen((v) => !v)}
+        >
+          <PanelLeftIcon />
+          <span className="pp-tl-sheet-label">Names</span>
+        </button>
         <button key="loop" className="pp-tl-btn pp-tl-chip" aria-pressed={loop} aria-label="Loop the work area" title="Loop the work area" onClick={() => setLoop(!loop)}>
           <LoopIcon />
           {/* Shown only once folded into the sheet, where an icon alone says less. */}
@@ -633,9 +814,9 @@ function Timeline({
         {tools}
       </Toolbar>
 
-      <div className="pp-tl-body" ref={bodyRef}>
+      <div className={`pp-tl-body${namesOpen ? '' : ' is-names-hidden'}`} ref={bodyRef}>
         {graph ? (
-          <div className="pp-tl-names pp-tl-graph-names">
+          <div className="pp-tl-names pp-tl-graph-names" id={namesId}>
             {groups.map((g) => (
               <button
                 key={g.id}
@@ -660,7 +841,7 @@ function Timeline({
             ))}
           </div>
         ) : (
-          <div className="pp-tl-names">
+          <div className="pp-tl-names" id={namesId}>
             {lanes.map(({ group, props }) => {
               const open = expanded.has(group.id) && props.length > 0;
               const isMuted = muted.includes(group.id);
@@ -718,10 +899,10 @@ function Timeline({
           ref={canvasRef}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
+          onPointerUp={(e) => endTouch(e, false) || endDrag()}
+          onPointerCancel={(e) => endTouch(e, true) || endDrag()}
           onPointerLeave={() => setOverEdge(false)}
-          onDoubleClick={() => setView(FULL_VIEW)}
+          onDoubleClick={fitView}
           role="slider"
           aria-label="Playhead"
           aria-valuemin={0}
@@ -792,9 +973,17 @@ function Timeline({
           <div className={`pp-tl-range${edgeDrag ? ' is-dragging' : ''}`} style={vars({ '--in': frac(work.in), '--out': frac(work.out) })} />
           <Playhead viewIn={viewIn} span={span} />
           {zoomed && (
-            <div className="pp-tl-zoom" title="Double-click the seeker to fit">
-              {(duration / span).toFixed(1)}×
-            </div>
+            <button
+              type="button"
+              className="pp-tl-zoom"
+              aria-label={`Zoomed ${zoomLabel} — fit the whole timeline`}
+              title="Fit the whole timeline (or double-click the seeker)"
+              onPointerDown={(e) => e.stopPropagation()} // not a scrub
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={fitView}
+            >
+              {zoomLabel}
+            </button>
           )}
         </div>
       </div>
@@ -887,10 +1076,31 @@ export function TimelineDock<P extends string = string>({
   useEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
+    // How much of the canvas the scrolled body hides above and below, written
+    // as --pp-tl-clip-top / -bottom for the canvas's rounded clip-path — so the
+    // edge where the scroll cuts it reads as the canvas's own rounded corner
+    // rather than a square crop. Set straight on the element: it changes on
+    // every scroll frame, which shouldn't re-render the dock.
+    const clip = () => {
+      const canvas = el.querySelector<HTMLElement>('.pp-tl-canvas');
+      if (!canvas) return;
+      const body = el.getBoundingClientRect();
+      const box = canvas.getBoundingClientRect();
+      // local: the dock's own px, which differ from the screen's under a CSS zoom.
+      const scale = el.offsetHeight ? body.height / el.offsetHeight : 1;
+      const top = Math.max(0, body.top - box.top) / scale;
+      el.style.setProperty('--pp-tl-clip-top', `${top}px`);
+      // Lanes under the sticky ruler: its feather shows. A data attribute, as
+      // React owns the class list and would drop a class set here.
+      el.toggleAttribute('data-scrolled', top > 0.5);
+      el.style.setProperty('--pp-tl-clip-bottom', `${Math.max(0, box.bottom - body.bottom) / scale}px`);
+    };
     const measure = () => {
       setOverflowing(el.scrollHeight > el.clientHeight + 1);
       setGutter(el.offsetWidth - el.clientWidth);
+      clip();
     };
+    el.addEventListener('scroll', clip, { passive: true });
     const sizes = new ResizeObserver(measure);
     const watch = () => {
       sizes.disconnect();
@@ -902,6 +1112,7 @@ export function TimelineDock<P extends string = string>({
     swaps.observe(el, { childList: true });
     watch();
     return () => {
+      el.removeEventListener('scroll', clip);
       sizes.disconnect();
       swaps.disconnect();
     };

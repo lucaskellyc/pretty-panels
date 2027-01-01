@@ -1460,6 +1460,28 @@ useEffect(() => timeline.bind({
           stage takes the rest.
         </p>
       </section>
+      <section className="doc-section">
+        <h2>Working the dock</h2>
+        <p className="doc-prose">
+          Drag the seeker to scrub, and drag the work area&rsquo;s dashed edges to
+          set what plays and what Loop repeats. &#8984;-scroll or pinch on the
+          seeker zooms in time, never the rows. The zoom readout in its corner
+          fits the whole timeline again, as a double-click does. Names, on the
+          bar, folds the channel names away so the lanes get the dock&rsquo;s
+          whole width. Once the lanes outgrow the dock they scroll under the
+          ruler, which stays at the top with the playhead&rsquo;s head on it.
+        </p>
+        <p className="doc-prose">
+          The dock takes every touch on the seeker, so a finger never starts a
+          page pan under it. A tap jumps the playhead and a double-tap fits the
+          view. A sideways drag scrubs, and an up-or-down swipe scrolls the lanes,
+          which keep moving after you let go. Two fingers zoom and pan in time.
+          Keys, handles and the work area&rsquo;s edges reach out to a
+          fingertip&rsquo;s width, and on a narrow screen the keys are drawn
+          larger. None of this needs styles of your own: the hit areas ship in{' '}
+          <code>styles.css</code>.
+        </p>
+      </section>
     </>
   );
 }

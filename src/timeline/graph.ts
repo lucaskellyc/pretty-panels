@@ -9,8 +9,8 @@
  * `Timeline.tsx`: it is pure, it is the part worth reasoning about on its own,
  * and a module that exports React components must export only components.
  */
-import { CURVE_OF, OVERSHOOT_OF, OVERSHOOTS, sampleTrack } from './anim';
-import type { Curve, Keyframe, Overshoot } from './anim';
+import { CURVE_OF, sampleTrack } from './anim';
+import type { Curve, Keyframe } from './anim';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -213,23 +213,3 @@ export function trackPoints(
 /** Whether a key's own curve was shaped by hand — what the editor marks, so a
  *  key carrying a default is visibly a default. */
 export const isShaped = (key: Keyframe): boolean => key.curve !== undefined;
-
-/**
- * Which overshoot preset a key is carrying, if it is carrying one exactly.
- *
- * Compared against the table rather than tested for "does it leave the unit
- * square", and the difference matters: a curve dragged out there by hand is a
- * real overshoot but it is nobody's preset, so the control marks none of them
- * and leaves the handles to say what the curve is. Reporting the nearest preset
- * would light a chip that does not describe the curve, and pressing it would
- * silently throw the hand-shaped one away.
- */
-export function overshootOf(key: Keyframe): Overshoot | null {
-  const c = key.curve;
-  if (!c) return null;
-  for (const { id } of OVERSHOOTS) {
-    const p = OVERSHOOT_OF[id];
-    if (c.ox === p.ox && c.oy === p.oy && c.ix === p.ix && c.iy === p.iy) return id;
-  }
-  return null;
-}

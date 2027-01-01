@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { OVERSHOOT_OF, OVERSHOOTS, type Curve, type Keyframe } from './anim';
+import type { Curve, Keyframe } from './anim';
 import {
   curveFromHandle,
   denorm,
@@ -7,7 +7,6 @@ import {
   isShaped,
   laneRange,
   norm,
-  overshootOf,
   trackPoints,
   type GraphPoint,
   type Range,
@@ -24,6 +23,8 @@ const VB = 1000;
 const STEPS = 160;
 /** Travel that turns a press on a key or handle into a drag. */
 const DRAG_PX = 2;
+/** The same for a finger, which doesn't land still. */
+const TOUCH_DRAG_PX = 6;
 
 export interface GraphLane {
   prop: string;
@@ -40,6 +41,7 @@ interface Grab {
   x0: number;
   y0: number;
   moved: boolean;
+  slop: number;
   t0: number;
   v0: number;
   curve0: Curve | undefined;
@@ -106,7 +108,7 @@ export function GraphEditor({
     e.stopPropagation(); // the canvas underneath reads a press as a scrub
     e.preventDefault();
     onSelectKey(prop, key.t);
-    grab.current = { prop, t: key.t, which, x0: e.clientX, y0: e.clientY, moved: false, t0: key.t, v0: key.v, curve0: key.curve };
+    grab.current = { prop, t: key.t, which, x0: e.clientX, y0: e.clientY, moved: false, slop: e.pointerType === 'touch' ? TOUCH_DRAG_PX : DRAG_PX, t0: key.t, v0: key.v, curve0: key.curve };
     setDragging(true);
   };
 
@@ -135,7 +137,7 @@ export function GraphEditor({
       if (!g) return;
       if (e.buttons === 0) return end(); // a missed up-event
       if (!g.moved) {
-        if (Math.abs(e.clientX - g.x0) < DRAG_PX && Math.abs(e.clientY - g.y0) < DRAG_PX) return;
+        if (Math.abs(e.clientX - g.x0) < g.slop && Math.abs(e.clientY - g.y0) < g.slop) return;
         g.moved = true;
       }
       const lane = lanes.find((l) => l.prop === g.prop);
@@ -187,18 +189,6 @@ export function GraphEditor({
 
   const activeRange = active ? laneRange(active.keys) : { lo: 0, hi: 1 };
   const place = (p: GraphPoint) => ({ '--x': frac(p.t), '--y': 1 - norm(activeRange, p.v) });
-
-  // The selected key of the focused lane, matched on the frame (half-frame
-  // slack), when it has a segment leaving it for the overshoot chips to shape.
-  const chosenAt =
-    active && selected?.prop === active.prop
-      ? active.keys.findIndex((k) => Math.abs(selected.t - k.t) < 0.5 / fps)
-      : -1;
-  const segment =
-    active && chosenAt >= 0 && active.keys[chosenAt + 1]
-      ? { prop: active.prop, t: active.keys[chosenAt].t, key: active.keys[chosenAt] }
-      : null;
-  const overshoot = segment ? overshootOf(segment.key) : null;
 
   return (
     <div className={`pp-tl-graph${dragging ? ' is-dragging' : ''}`} ref={box}>
@@ -263,37 +253,6 @@ export function GraphEditor({
           </div>
         );
       })}
-
-      {/* Overshoot presets for the selected key's outgoing segment. */}
-      {segment && (
-        <div className="pp-tl-graph-ease" role="radiogroup" aria-label="Overshoot" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="pp-tl-seg">
-            <button
-              type="button"
-              className="pp-tl-btn"
-              role="radio"
-              aria-checked={overshoot === null}
-              title="No overshoot — back to this key's own easing"
-              onClick={() => onSetCurve(segment.prop, segment.t, null)}
-            >
-              None
-            </button>
-            {OVERSHOOTS.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                className="pp-tl-btn"
-                role="radio"
-                aria-checked={overshoot === o.id}
-                title={o.hint}
-                onClick={() => onSetCurve(segment.prop, segment.t, OVERSHOOT_OF[o.id])}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* The focused lane's own numbers — every lane has its own range. */}
       {active && (
