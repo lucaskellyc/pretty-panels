@@ -338,8 +338,9 @@ body {
   left: calc(50% + var(--history-offset, 0px));
   z-index: 2;
   height: 48px;
-  /* The tray's own padding does the inset, keeping it a dock circle tall. */
-  padding: 0 var(--space-1);
+  /* The tray's own padding does the inset, keeping it a dock circle tall; the
+     plate's edge is padding too (plates.css). */
+  padding: 0 calc(var(--space-1) + var(--border-width-thick));
   translate: -50% 0;
 }
 

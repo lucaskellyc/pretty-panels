@@ -51,7 +51,7 @@
    circle and an open plate catch the pointer, so a column of docks can lie
    over the work and leave the rest of it to the work. Set --pp-dock-rim to
    light the circle's top edge (a dark page wants one; the plates' own rim is
-   the app's to paint). */
+   the app's to paint), and --pp-dock-rim-width to set how thick it is. */
 .pp-dock {
   display: flex;
   flex-direction: column;
@@ -77,7 +77,7 @@
   border: none;
   border-radius: 50%;
   /* No border to paint the rim into, so it is an inset light at the edge. */
-  box-shadow: var(--doc-shadow-panel), inset 0 1px 0 var(--pp-dock-rim, transparent);
+  box-shadow: var(--doc-shadow-panel), inset 0 var(--pp-dock-rim-width, 1px) 0 var(--pp-dock-rim, transparent);
   color: var(--ctl-text);
   cursor: pointer;
   pointer-events: auto;
@@ -96,7 +96,7 @@
 }
 .pp-dock-orb:focus-visible {
   outline: none;
-  box-shadow: var(--doc-shadow-panel), inset 0 1px 0 var(--pp-dock-rim, transparent), var(--focus-ring);
+  box-shadow: var(--doc-shadow-panel), inset 0 var(--pp-dock-rim-width, 1px) 0 var(--pp-dock-rim, transparent), var(--focus-ring);
 }
 /* The icon and the close glyph share the circle's middle and swap with the
    plate: one shrinks away as the other grows in. */

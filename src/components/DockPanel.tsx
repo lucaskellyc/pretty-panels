@@ -96,7 +96,10 @@ export const DockPanel = forwardRef<HTMLDivElement, DockPanelProps>(function Doc
     }
     const measure = () => {
       const top = ORB + ORB_GAP;
-      const edge = parseFloat(getComputedStyle(panel).borderTopWidth) * 2 + BODY_MARGIN;
+      // The plate's edge above and below the body: its border, or padding
+      // standing in for one.
+      const cs = getComputedStyle(panel);
+      const edge = [cs.borderTopWidth, cs.borderBottomWidth, cs.paddingTop, cs.paddingBottom].reduce((n, v) => n + (parseFloat(v) || 0), 0) + BODY_MARGIN;
       const room = Math.max(0, (sheet ? column.clientHeight * SHEET_MAX : column.clientHeight - top - reserve) - edge);
       setBodyRoom(room);
       // How far below the circle the sheet's top lands: the parent's foot,

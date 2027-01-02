@@ -50,7 +50,11 @@
     0 6px 18px -6px hsl(var(--mono-h) 25% 15% / 0.18);
   /* Light mode has no rim: the shadow lifts the plates there. */
   --plate-rim: transparent;
+  /* One thickness for every rim: the plates', the capsules', the timeline's
+     and the dock circles'. */
+  --plate-rim-width: 1.5px;
   --pp-dock-rim: var(--plate-rim);
+  --pp-dock-rim-width: var(--plate-rim-width);
 }
 @media (prefers-color-scheme: dark) {
   .plate-theme {
@@ -61,19 +65,28 @@
     --plate-rim: hsl(0 0% 100% / 0.12);
   }
 }
-/* A plate's 2px border is its own ground, so the rim is painted into it: a
-   padding-box layer of the plate over a border-box gradient that is lit at
-   the top and gone within a capsule's half-height, so it follows the corners
-   round and fades down the sides. (An inset shadow would land inside the
-   border, a bevel 2px in rather than a rim.) The timeline dock is a plate
-   too, and takes its rim the same way. */
+/* The rim is the dock circle's: a light inset from the top edge, thickest
+   there and thinning to nothing down the sides as the corners turn. A plate's
+   2px border is its own ground, and an inset shadow would land inside it, a
+   bevel 2px in rather than a rim, so here the border becomes padding of the
+   same width and the shadow sits on the outer edge. (The rim can't be painted
+   into a 1.5px border instead: Chrome rounds a border down to whole pixels.)
+   The timeline dock and the capsules below are plates too. */
 .plate-theme .panel,
+.plate-theme .pp-timeline,
+.plate-theme .plate-capsule {
+  border-width: 0;
+  background: var(--ctl-panel);
+  box-shadow: var(--doc-shadow-panel), inset 0 var(--plate-rim-width) 0 var(--plate-rim);
+}
+.plate-theme .panel {
+  padding: var(--border-width-thick);
+}
 .plate-theme .pp-timeline {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--ctl-panel) 0 0) padding-box,
-    linear-gradient(var(--plate-rim), transparent 24px) border-box,
-    var(--ctl-panel);
+  padding: calc(var(--space-3) + var(--border-width-thick));
+}
+.plate-theme .pp-timeline.is-collapsed {
+  padding-block: calc(var(--space-3) + var(--border-width-thick));
 }
 
 /* ---- Icon buttons ----------------------------------------------------------
@@ -94,14 +107,9 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  padding: var(--space-3);
-  border: var(--border-width-thick) solid transparent;
+  /* Its edge is padding, as above. */
+  padding: calc(var(--space-3) + var(--border-width-thick));
   border-radius: var(--radius-pill);
-  background:
-    linear-gradient(var(--ctl-panel) 0 0) padding-box,
-    linear-gradient(var(--plate-rim), transparent 24px) border-box,
-    var(--ctl-panel);
-  box-shadow: var(--doc-shadow-panel);
 }
 
 /* A toolbar in a capsule fills it, so it still folds against the capsule's
