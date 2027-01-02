@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Poi
 import { ClipPlayer, type Clip } from './clip';
 import type { Matte } from './matte';
 import type { Metaball, Project } from './model';
-import { Renderer } from './renderer';
+import { groundColor, pictureMean, Renderer } from './renderer';
 import { sceneAt } from './scene';
 import { timeline } from './timeline';
 import { frameAt } from './video';
@@ -79,6 +79,21 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
   // Before the drawing effect, which asks it for frames.
   // Leaving, the studio's own ground comes back.
   useEffect(() => () => void document.documentElement.style.removeProperty('--stage-avg'), []);
+  /** Over a video, the ground is its first frame's color, held rather than
+   *  following every frame, which would flicker the page. */
+  const [firstMean, setFirstMean] = useState<{ clip: Clip; mean: number[] } | null>(null);
+  useEffect(() => {
+    const first = clip?.frames[0];
+    if (!clip || !first) return;
+    let live = true;
+    pictureMean(first).then(
+      (mean) => live && setFirstMean({ clip, mean }),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [clip]);
 
   useLayoutEffect(() => {
     if (!clip) return;
@@ -115,14 +130,20 @@ export function Stage({ project, image, clip, status, matte, fitView, selected, 
         scale: scale * dpr,
       });
       // The stage, and the page round it, wear the composition's average color.
-      const ground = renderer.current.average(shown);
+      // A video's is its first frame's, once that has been read.
+      const video = shown.bgKind === 'video' && clip;
+      const ground = !video
+        ? renderer.current.average(shown)
+        : firstMean?.clip === clip
+          ? groundColor(firstMean.mean, shown.bgDim)
+          : null;
       const root = document.documentElement.style;
-      if (root.getPropertyValue('--stage-avg') !== ground) root.setProperty('--stage-avg', ground);
+      if (ground && root.getPropertyValue('--stage-avg') !== ground) root.setProperty('--stage-avg', ground);
     } catch (e) {
       console.error(e);
       setError(`Couldn't draw the glass. ${(e as Error).message}`);
     }
-  }, [project, image, clip, arrived, matte, doc, muted, time, box, view, scale, context, error]);
+  }, [project, image, clip, firstMean, arrived, matte, doc, muted, time, box, view, scale, context, error]);
 
   // ---- pointer --------------------------------------------------------------
 

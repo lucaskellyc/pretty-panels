@@ -9,6 +9,67 @@ well as features, so read the **Changed** notes before bumping a minor.
 
 ## [Unreleased]
 
+### Added
+
+- **A `sidebar` icon** in `Icon`'s set: a frame split into a narrow pane and
+  a wide one. `TimelineDock`'s Names button wears it.
+- **`TimelineDock` folds its names away.** A Names button on the bar folds
+  the channel-names column, easing it to nothing so the lanes get the dock's
+  whole width, and takes its buttons out of the tab order while folded.
+- **`TimelineDock` can hide bar items while folded.** `hideWhenCollapsed`
+  lists what to take off the bar, and out of its ⋯ sheet, while the dock is
+  folded: `'transport'`, `'names'`, `'loop'`, `'graph'`, `'tools'` for every
+  extra button, or one tool's React key. The scrubber, timecode and fold
+  button always stay. With the transport hidden, play stays on the bar.
+  Unfolding brings the items back. The `TimelineBarItem` type names them.
+- **`TimelineDock` works by touch.** The seeker takes every touch on itself,
+  so a finger never starts a page pan under it. A tap jumps the playhead, a
+  double-tap fits the view, a sideways drag scrubs, and an up-or-down swipe
+  scrolls the lanes, with a fling. Two fingers zoom and pan in time, never
+  the rows. A finger needs more travel than a pointer before a press on a key
+  or a graph handle becomes a drag, and the work area's edges reach out
+  18px.
+- **Fingertip hit areas ship in `styles.css`.** On a coarse pointer the
+  timeline's keys, graph keys and handles, twisties, mute and lock dots,
+  grip, and `KeyRow`'s circle and diamond grow invisible targets round
+  themselves. Below 560px wide the keys and handles are also drawn larger,
+  and the lanes are taller. Apps no longer need CSS of their own for this.
+
+### Changed
+
+- **`TimelineDock`'s ruler sticks.** Once the lanes outgrow the dock they
+  scroll under the ruler, which stays at the top with the playhead's head and
+  the zoom readout on it, and feathers the lanes passing under it. The edge
+  the scroll cuts the canvas at keeps a rounded corner. The side padding the
+  playhead and work area sit against is `--pp-tl-pad` on `.pp-tl-canvas`.
+- **`TimelineDock`'s zoom readout is a button** that fits the whole timeline,
+  as a double-click on the seeker does. A double-tap isn't something every
+  touch browser reports.
+- On a touch screen the timeline's hover fills light while pressed instead,
+  and the seek bar doesn't stay lit after a tap.
+
+### Removed
+
+- **The graph editor's overshoot chips** (None / Anticipate / Overshoot /
+  Both over the curve). Curves are shaped with the handles. `OVERSHOOT_OF` is
+  still exported for setting one in code. So is `setCurve`, on the
+  controller.
+
+### Docs site
+
+- **Pillotalk Studio locks its camera.** A Lock camera toggle in the Canvas
+  tab's Frame section holds the frame centred and fitted in the room the open
+  plates leave, easing as they open and close. On a phone it frames above the
+  open sheet. It's remembered as a view preference, outside the document.
+- **Pillotalk Studio's stage takes on the canvas's ground**, desaturated and
+  faded toward white, or toward black in the dark, as Refraction Studio's
+  does. The glyph sheet keeps plain white or black.
+- In both studios the stage tint waits out the splash, then fades in over
+  1.2s. In Pillotalk it also fades across the switch between Glyphs and
+  Canvas.
+- The Timeline Dock page describes the names fold, the sticky ruler and the
+  touch gestures, in a new "Working the dock" section.
+
 ## [0.5.1-beta] — 2026-12-29
 
 A `ColorPicker`, a grid `Platter`, and a second app on the kit: Refraction

@@ -1,9 +1,10 @@
-import { createContext, useContext, useId, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useId, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { Icon } from '../components/Icon';
 import { Toolbar } from '../components/Toolbar';
 import type { Easing, Keyframe } from './anim';
 import type { TimelineController, TimelineGroup } from './controller';
 import { GraphEditor, type GraphLane } from './GraphEditor';
-import { ChevronDownIcon, LockIcon, LoopIcon, PanelLeftIcon, PauseIcon, PlayIcon, SectionChevronIcon, SkipEndIcon, SkipStartIcon } from './icons';
+import { ChevronDownIcon, LockIcon, LoopIcon, PauseIcon, PlayIcon, SectionChevronIcon, SkipEndIcon, SkipStartIcon } from './icons';
 import { clampWindow, FULL_VIEW, rulerTicks } from './ruler';
 import { frameAt, frameCount, snapToFrame, timecode } from './timecode';
 
@@ -314,6 +315,7 @@ function Timeline({
   collapsed,
   onToggleCollapsed,
   tools,
+  hideWhenCollapsed,
   bodyRef,
 }: {
   groups: readonly TimelineGroup[];
@@ -321,6 +323,7 @@ function Timeline({
   onToggleCollapsed: () => void;
   /** Extra buttons for the bar (record, still). */
   tools?: ReactNode;
+  hideWhenCollapsed?: readonly TimelineBarItem[];
   bodyRef: React.RefObject<HTMLDivElement>;
 }) {
   const tl = useTimeline();
@@ -744,6 +747,15 @@ function Timeline({
   const namesId = `${useId()}-names`;
   const zoomLabel = `${(duration / span).toFixed(1)}×`;
 
+  // Folded, the items the app asked to hide leave the bar and the ⋯ sheet alike.
+  const hidden = new Set<string>(collapsed ? (hideWhenCollapsed ?? []) : []);
+  const shown = (key: string) => !hidden.has(key);
+  const barTools = hidden.has('tools')
+    ? null
+    : hidden.size === 0
+      ? tools
+      : Children.toArray(tools).filter((t) => !(isValidElement(t) && t.key !== null && hidden.has(String(t.key).replace(/^\.\$/, ''))));
+
   const focus = focusProp && graphLanes.some((l) => l.prop === focusProp) ? focusProp : (graphLanes[0]?.prop ?? null);
 
   return (
@@ -776,7 +788,7 @@ function Timeline({
           </>
         }
       >
-        <div key="transport" className="pp-tl-transport">
+        {shown('transport') && <div key="transport" className="pp-tl-transport">
           <button className="pp-tl-btn" aria-label="Go to start" title="Go to start" onClick={goStart}>
             <SkipStartIcon />
           </button>
@@ -784,8 +796,8 @@ function Timeline({
           <button className="pp-tl-btn" aria-label="Go to end" title="Go to end" onClick={goEnd}>
             <SkipEndIcon />
           </button>
-        </div>
-        <button
+        </div>}
+        {shown('names') && <button
           key="names"
           className="pp-tl-btn pp-tl-chip"
           aria-expanded={namesOpen}
@@ -794,15 +806,15 @@ function Timeline({
           title={namesOpen ? 'Hide channel names' : 'Show channel names'}
           onClick={() => setNamesOpen((v) => !v)}
         >
-          <PanelLeftIcon />
+          <Icon name="sidebar" size={15} />
           <span className="pp-tl-sheet-label">Names</span>
-        </button>
-        <button key="loop" className="pp-tl-btn pp-tl-chip" aria-pressed={loop} aria-label="Loop the work area" title="Loop the work area" onClick={() => setLoop(!loop)}>
+        </button>}
+        {shown('loop') && <button key="loop" className="pp-tl-btn pp-tl-chip" aria-pressed={loop} aria-label="Loop the work area" title="Loop the work area" onClick={() => setLoop(!loop)}>
           <LoopIcon />
           {/* Shown only once folded into the sheet, where an icon alone says less. */}
           <span className="pp-tl-sheet-label">Loop</span>
-        </button>
-        <button
+        </button>}
+        {shown('graph') && <button
           key="graph"
           className="pp-tl-btn pp-tl-chip"
           aria-pressed={graph}
@@ -810,8 +822,8 @@ function Timeline({
           onClick={() => setGraph((v) => !v)}
         >
           Graph
-        </button>
-        {tools}
+        </button>}
+        {barTools}
       </Toolbar>
 
       <div className={`pp-tl-body${namesOpen ? '' : ' is-names-hidden'}`} ref={bodyRef}>
@@ -997,6 +1009,10 @@ const MIN_BODY = 48;
 const MIN_STAGE = 220;
 const FOLD_TIMEOUT_MS = 600;
 
+/** A bar item `hideWhenCollapsed` can name: one of the dock's own, `tools`
+ *  for every extra button, or the React key of a single one of them. */
+export type TimelineBarItem = 'transport' | 'names' | 'loop' | 'graph' | 'tools' | (string & {});
+
 export interface TimelineDockProps<P extends string = string> {
   /** The timeline it shows and edits, from `createTimeline`. */
   timeline: TimelineController<P>;
@@ -1010,6 +1026,11 @@ export interface TimelineDockProps<P extends string = string> {
   /** Start folded (uncontrolled). */
   defaultCollapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
+  /** Bar items to take off the bar (and out of its ⋯ sheet) while folded:
+   *  `'transport'`, `'names'`, `'loop'`, `'graph'`, `'tools'`, or a tool's
+   *  key. The timecode, scrubber and fold button always stay; with the
+   *  transport hidden, play stays too. */
+  hideWhenCollapsed?: readonly TimelineBarItem[];
   className?: string;
   style?: CSSProperties;
 }
@@ -1026,6 +1047,7 @@ export function TimelineDock<P extends string = string>({
   collapsed: collapsedProp,
   defaultCollapsed = true,
   onCollapsedChange,
+  hideWhenCollapsed,
   className,
   style,
 }: TimelineDockProps<P>) {
@@ -1169,7 +1191,7 @@ export function TimelineDock<P extends string = string>({
       {/* The controller is generic in its channel names; the pieces inside
           only ever hand them back, so they treat them as plain strings. */}
       <TimelineContext.Provider value={timeline as unknown as TimelineController}>
-        <Timeline groups={groups as readonly TimelineGroup[]} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} tools={tools} bodyRef={bodyRef} />
+        <Timeline groups={groups as readonly TimelineGroup[]} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} tools={tools} hideWhenCollapsed={hideWhenCollapsed} bodyRef={bodyRef} />
       </TimelineContext.Provider>
     </div>
   );

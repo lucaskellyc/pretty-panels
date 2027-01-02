@@ -104,6 +104,26 @@ describe('TimelineDock', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand timeline' }));
     expect(dock.classList.contains('is-collapsed')).toBe(false);
   });
+
+  it('hides the items it is told to while folded', () => {
+    const { tl } = setup();
+    const tools = [
+      <button key="rec">Rec</button>,
+      <button key="still">Still</button>,
+    ];
+    // Mounted unfolded: jsdom has no layout, so the bar's fold can never grow
+    // past the items it first had.
+    render(<TimelineDock timeline={tl} groups={[GROUP]} tools={tools} defaultCollapsed={false} hideWhenCollapsed={['loop', 'graph', 'rec']} />);
+    expect(screen.getByRole('button', { name: 'Loop the work area' })).toBeTruthy();
+    expect(screen.getByText('Graph')).toBeTruthy();
+    expect(screen.getByText('Rec')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse timeline' }));
+    expect(screen.queryByRole('button', { name: 'Loop the work area' })).toBeNull();
+    expect(screen.queryByText('Graph')).toBeNull();
+    expect(screen.queryByText('Rec')).toBeNull();
+    expect(screen.getByText('Still')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Go to start' })).toBeTruthy();
+  });
 });
 
 describe('KeyRow', () => {

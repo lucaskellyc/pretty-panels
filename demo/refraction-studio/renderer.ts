@@ -42,6 +42,32 @@ export function link(gl: WebGL2RenderingContext, frag: string) {
   return { program, at };
 }
 
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toSrgb = (l: number) => (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055);
+
+/** A background's average color (sRGB bytes), dimmed as it is round the glass,
+ *  as CSS. */
+export function groundColor(mean: ArrayLike<number>, bgDim: number): string {
+  const dim = Math.pow(1 - Math.min(1, Math.max(0, bgDim)), 2.2);
+  const [r, g, b] = [0, 1, 2].map((i) => Math.round(toSrgb(toLinear(mean[i] / 255) * dim) * 255));
+  return `rgb(${r} ${g} ${b})`;
+}
+
+/** A picture's average color, as sRGB bytes, taken in light like the
+ *  background's mip. Read off a small copy, which is plenty for a mean. */
+export async function pictureMean(picture: Blob): Promise<number[]> {
+  const bitmap = await createImageBitmap(picture, { resizeWidth: 32, resizeHeight: 32, resizeQuality: 'medium' });
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const px = ctx.getImageData(0, 0, 32, 32).data;
+  const sum = [0, 0, 0];
+  for (let i = 0; i < px.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += toLinear(px[i + c] / 255);
+  return sum.map((s) => Math.round(toSrgb(s / (px.length / 4)) * 255));
+}
+
 /** Draws the composition. The background keeps its own texture, redrawn only
  *  when something about it changes. */
 export class Renderer {
@@ -148,13 +174,7 @@ export class Renderer {
   /** The composition's average color, as CSS: the background's, dimmed as it is
    *  around the glass. Up to date after draw(). */
   average(p: Project): string {
-    const dim = Math.pow(1 - Math.min(1, Math.max(0, p.bgDim)), 2.2);
-    const [r, g, b] = [...this.mean.slice(0, 3)].map((v) => {
-      const c = v / 255;
-      const lin = (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * dim;
-      return Math.round((lin <= 0.0031308 ? lin * 12.92 : 1.055 * lin ** (1 / 2.4) - 0.055) * 255);
-    });
-    return `rgb(${r} ${g} ${b})`;
+    return groundColor(this.mean, p.bgDim);
   }
 
   /** The matte's outline, and its corners once asked for. */

@@ -79,11 +79,3 @@ export const StopwatchIcon = ({ size = 13 }: IconProps) => (
     <circle cx="12" cy="14" r="8" />
   </svg>
 );
-
-/** The channel-names column's toggle (lucide panel-left). */
-export const PanelLeftIcon = ({ size = 15 }: IconProps) => (
-  <svg {...stroke} width={size} height={size}>
-    <rect x="3" y="3" width="18" height="18" rx="2" />
-    <path d="M9 3v18" />
-  </svg>
-);
