@@ -47,6 +47,12 @@ well as features, so read the **Changed** notes before bumping a minor.
   touch browser reports.
 - On a touch screen the timeline's hover fills light while pressed instead,
   and the seek bar doesn't stay lit after a tap.
+- **A dock circle's rim thickness is `--pp-dock-rim-width`** (default
+  `1px`), beside `--pp-dock-rim` for its color, so it can match the rim an
+  app paints on its plates.
+- **`DockPanel` counts a plate's padding as its edge** when it fits a
+  `reserve` body into the room, as well as the border. A plate themed with
+  padding instead of a border no longer runs 4px past the room.
 
 ### Removed
 
@@ -57,6 +63,10 @@ well as features, so read the **Changed** notes before bumping a minor.
 
 ### Docs site
 
+- **One rim on every plate.** In dark mode the studios' and docs' plates,
+  capsules, timeline dock and dock circles all catch the same 1.5px inset
+  light along their top edge. Before, the circles had a 1px rim and the rest
+  a 2px one. The plates' 2px edge is padding now, so nothing moves.
 - **Pillotalk Studio locks its camera.** A Lock camera toggle in the Canvas
   tab's Frame section holds the frame centred and fitted in the room the open
   plates leave, easing as they open and close. On a phone it frames above the
