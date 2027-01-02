@@ -231,6 +231,15 @@ export const ICONS = {
       'M82.2753 39.8143L79.8458 37.3847C75.4444 15.5472 56.4878 7.2461 36.0437 12.9564C47.6956 21.1953 64.7921 28.1432 48.8088 44.1264L42.8921 49.8339L41.539 48.4808L10.5381 77.5381L24.1434 91.1435L53.2007 60.1425L51.743 58.6848L57.5551 52.8727C63.3672 47.0606 68.7012 45.6138 72.5885 49.5011L70.6558 54.3492L76.4866 60.1801L92.9542 43.7125L87.1234 37.8816L82.2753 39.8143Z',
     ],
   },
+  // sidebar.svg — a frame with a narrow pane and a wide one. Its two panes
+  // wind against the frame, so the default nonzero rule cuts them without
+  // `evenodd`.
+  sidebar: {
+    box: 84,
+    paths: [
+      'M77 16V68H7V16H77ZM14.9688 23.918V60.082H29.1543V23.918H14.9688ZM37.123 23.918V60.082H69.0312V23.918H37.123Z',
+    ],
+  },
 } satisfies Record<string, IconGlyph>;
 
 /** The names in the set, as a type — a typo in `name` fails to compile. */

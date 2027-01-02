@@ -571,7 +571,7 @@ export function App() {
         </div>
       </div>
 
-      <TimelineDock timeline={timeline} groups={groups} defaultCollapsed />
+      <TimelineDock timeline={timeline} groups={groups} defaultCollapsed hideWhenCollapsed={['names', 'graph']} />
 
       <input
         ref={fileRef}

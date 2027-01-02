@@ -108,7 +108,7 @@ export { Vector } from './components/Vector';
 export type { VectorProps } from './components/Vector';
 
 export { TimelineDock } from './timeline/Timeline';
-export type { TimelineDockProps } from './timeline/Timeline';
+export type { TimelineBarItem, TimelineDockProps } from './timeline/Timeline';
 export { KeyRow } from './timeline/KeyRow';
 export type { KeyRowProps } from './timeline/KeyRow';
 export { createTimeline } from './timeline/controller';
